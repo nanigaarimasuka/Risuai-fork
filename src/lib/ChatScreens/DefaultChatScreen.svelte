@@ -464,6 +464,7 @@
 
     let inputHeight = $state("44px")
     let inputEle:HTMLTextAreaElement = $state()
+    const fixedInputMaxHeight = $derived(DBState.db.fixedChatTextarea ? '100%' : null)
     let inputTranslateHeight = $state("44px")
     let inputTranslateEle:HTMLTextAreaElement = $state()
 
@@ -482,7 +483,9 @@
     function updateInputSize() {
         if(inputEle){
             inputEle.style.height = "0";
-            inputHeight = (inputEle.scrollHeight) + "px";
+            // The 2px border is not part of scrollHeight; without it the last
+            // line is cut off.
+            inputHeight = (inputEle.scrollHeight + 2) + "px";
             inputEle.style.height = inputHeight
         }
     }
@@ -613,7 +616,7 @@
 
 <!-- svelte-ignore a11y_click_events_have_key_events -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="w-full h-full relative" style={customStyle} onclick={() => {
+<div class="w-full h-full relative {DBState.db.fixedChatTextarea ? 'flex flex-col' : ''}" style={customStyle} onclick={() => {
     openMenu = false
 }}>
     
@@ -673,24 +676,13 @@
             {/await}
         {/if}
     {:else}
-        <div class="h-full w-full flex flex-col-reverse overflow-y-auto relative default-chat-screen" class:risu-chat-pinned={chatPinnedToBottom} onscroll={(e) => {
-            chatPinnedToBottom = (e.currentTarget as HTMLElement).scrollTop > -2
-            //@ts-expect-error scrollHeight/clientHeight/scrollTop don't exist on EventTarget, but target is HTMLElement here
-            const scrolled = (e.target.scrollHeight - e.target.clientHeight + e.target.scrollTop)
-            if(scrolled < 100 && DBState.db.characters[$selectedCharID].chats[DBState.db.characters[$selectedCharID].chatPage].message.length > loadPages){
-                loadPages += getAdditionalChatLoadPages(DBState.db)
-            }
-            const chatTarget = e.target as HTMLElement;
-            const chatsContainer = (DBState.db.fixedChatTextarea && chatTarget.children[1]) ? chatTarget.children[1] : chatTarget.children[0];
-            const lastEl = chatsContainer?.firstElementChild;
-            const isAtBottom = lastEl ? lastEl.getBoundingClientRect().top <= chatTarget.getBoundingClientRect().bottom + 100 : true;
-            if(isAtBottom){
-                showNewMessageButton = false;
-            }
-        }}>
+        <!-- The input sits at the end of the chat list, or below the list with
+             fixedChatTextarea on. There it grows to at most a quarter of the
+             screen height and scrolls inside beyond that. -->
+        {#snippet chatInputBar()}
             <div
-                    class="{DBState.db.fixedChatTextarea ? 'sticky pt-2 pb-2 right-0 bottom-0 bg-bgcolor' : 'mt-2 mb-2'} flex items-stretch w-full risu-chat-input-bar {chatFileDragDepth > 0 ? chatFileDropOutlineClass : ''}"
-                    style="{DBState.db.fixedChatTextarea ? 'z-index:29;' : ''}"
+                    class="{DBState.db.fixedChatTextarea ? 'flex-shrink-0' : ''} mt-2 mb-2 flex items-stretch w-full risu-chat-input-bar {chatFileDragDepth > 0 ? chatFileDropOutlineClass : ''}"
+                    style="{DBState.db.fixedChatTextarea ? 'max-height: 25%;' : ''}"
                     ondragenter={handleChatFileDragEnter}
                     ondragover={handleChatFileDragOver}
                     ondragleave={handleChatFileDragLeave}
@@ -704,6 +696,7 @@
                 {/if}
 
                 <textarea class="peer text-input-area focus:border-textcolor transition-colors outline-hidden text-textcolor p-2 min-w-0 border border-r-0 bg-transparent rounded-md rounded-r-none input-text text-xl grow ml-4 border-darkborderc resize-none overflow-y-hidden overflow-x-hidden max-w-full placeholder:text-sm"
+                          style={DBState.db.fixedChatTextarea ? 'min-height: 38px; overflow: auto; font-size: 14px;' : ''}
                           bind:value={messageInput}
                           bind:this={inputEle}
                           onkeydown={(e) => {
@@ -752,6 +745,7 @@
                     }}
                           oninput={()=>{updateInputSizeAll();updateInputTransateMessage(false)}}
                           style:height={inputHeight}
+                          style:max-height={fixedInputMaxHeight}
                 ></textarea>
 
 
@@ -760,6 +754,7 @@
                             aria-labelledby="cancel"
                             class="peer-focus:border-textcolor  flex justify-center border-y border-darkborderc items-center text-textcolor p-3 hover:bg-blue-500 hover:text-white transition-colors" onclick={abortChat}
                             style:height={inputHeight}
+                            style:max-height={fixedInputMaxHeight}
                     >
                         <div class="loadmove chat-process-stage-{$chatProcessStage}" class:autoload={autoMode}></div>
                     </button>
@@ -768,6 +763,7 @@
                             onclick={send}
                             class="flex justify-center border-y border-darkborderc items-center text-textcolor p-3 peer-focus:border-textcolor hover:bg-blue-500 hover:text-white transition-colors button-icon-send"
                             style:height={inputHeight}
+                            style:max-height={fixedInputMaxHeight}
                     >
                         <Send />
                     </button>
@@ -780,6 +776,7 @@
                         }}
                             class="peer-focus:border-textcolor mr-2 flex border-y border-r border-darkborderc justify-center items-center text-textcolor p-3 rounded-r-md hover:bg-blue-500 hover:text-white transition-colors"
                             style:height={inputHeight}
+                            style:max-height={fixedInputMaxHeight}
                     >
                         <MenuIcon />
                     </button>
@@ -793,6 +790,7 @@
                     }}
                          class="peer-focus:border-textcolor mr-2 flex border-y border-r border-darkborderc justify-center items-center text-textcolor p-3 rounded-r-md hover:bg-blue-500 hover:text-white transition-colors"
                          style:height={inputHeight}
+                         style:max-height={fixedInputMaxHeight}
                     >
                         <Plus />
                     </div>
@@ -949,6 +947,25 @@
                     </div>
                 {/if}
             </div>
+        {/snippet}
+        <div class="{DBState.db.fixedChatTextarea ? 'flex-1 min-h-0' : 'h-full'} w-full flex flex-col-reverse overflow-y-auto relative default-chat-screen" class:risu-chat-pinned={chatPinnedToBottom} onscroll={(e) => {
+            chatPinnedToBottom = (e.currentTarget as HTMLElement).scrollTop > -2
+            //@ts-expect-error scrollHeight/clientHeight/scrollTop don't exist on EventTarget, but target is HTMLElement here
+            const scrolled = (e.target.scrollHeight - e.target.clientHeight + e.target.scrollTop)
+            if(scrolled < 100 && DBState.db.characters[$selectedCharID].chats[DBState.db.characters[$selectedCharID].chatPage].message.length > loadPages){
+                loadPages += getAdditionalChatLoadPages(DBState.db)
+            }
+            const chatTarget = e.target as HTMLElement;
+            const chatsContainer = chatTarget.children[0];
+            const lastEl = chatsContainer?.firstElementChild;
+            const isAtBottom = lastEl ? lastEl.getBoundingClientRect().top <= chatTarget.getBoundingClientRect().bottom + 100 : true;
+            if(isAtBottom){
+                showNewMessageButton = false;
+            }
+        }}>
+            {#if !DBState.db.fixedChatTextarea}
+                {@render chatInputBar()}
+            {/if}
             {#if DBState.db.useAutoTranslateInput && DBState.db.characters[$selectedCharID]?.chaId !== '§playground'}
                 <div class="flex items-center mt-2 mb-2">
                     <label for='messageInputTranslate' class="text-textcolor ml-4">
@@ -1165,6 +1182,10 @@
             {/if}
 
         </div>
+
+        {#if DBState.db.fixedChatTextarea}
+            {@render chatInputBar()}
+        {/if}
 
     {/if}
 </div>
