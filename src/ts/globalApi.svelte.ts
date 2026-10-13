@@ -40,6 +40,7 @@ import { updateGuisize } from "./gui/guisize";
 import { updateLorebooks } from "./characters";
 import { initMobileGesture } from "./hotkey";
 import { fetch as TauriHTTPFetch } from '@tauri-apps/plugin-http';
+import { fetchLogBodyText } from "./fetchLogBody";
 import { moduleUpdate } from "./process/modules";
 import type { AccountStorage } from "./storage/accountStorage";
 import { getColdStorageItem, makeColdData } from "./process/coldstorage.svelte";
@@ -67,6 +68,16 @@ interface fetchLog {
 }
 
 let fetchLog: fetchLog[] = []
+
+// The log lives in memory for as long as the page does, so it keeps only
+// the newest entries; plugins can send many requests per turn.
+const FETCH_LOG_LIMIT = 20
+
+function trimFetchLog() {
+    if (fetchLog.length > FETCH_LOG_LIMIT) {
+        fetchLog.length = FETCH_LOG_LIMIT
+    }
+}
 
 export async function downloadFile(name: string, dat: Uint8Array | ArrayBuffer | string) {
     if (typeof (dat) === 'string') {
@@ -949,6 +960,7 @@ export function addFetchLog(arg: {
         chatId: arg.chatId,
         status: arg.status
     });
+    trimFetchLog();
     return 0;
 }
 
@@ -1054,9 +1066,7 @@ function addFetchLogInGlobalFetch(response: any, success: boolean, url: string, 
         })
     }
 
-    if (fetchLog.length > 20) {
-        fetchLog.pop()
-    }
+    trimFetchLog()
 }
 
 /**
@@ -2069,7 +2079,7 @@ export async function fetchNative(url: string, arg: {
     let fetchLogEntry: fetchLog | null = null
     if (shouldLogFetch) {
         const fetchLogIndex = addFetchLog({
-            body: new TextDecoder().decode(realBody),
+            body: fetchLogBodyText(realBody, headers),
             headers: arg.headers,
             response: 'Streamed Fetch',
             success: true,
@@ -2294,6 +2304,12 @@ export async function fetchNative(url: string, arg: {
         })
         return attachFetchLogToResponse(fetchLogEntry, r)
     }
+    } catch (error) {
+        if (fetchLogEntry) {
+            fetchLogEntry.success = false
+            fetchLogEntry.response = `${error}`
+        }
+        throw error
     } finally {
         timeoutSignal.cleanup()
     }
