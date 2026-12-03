@@ -118,7 +118,10 @@ export const advancedSettingsItems: SettingItem[] = [
     },
 
     // Toggles
-    { id: 'adv.sayNothing', type: 'check', labelKey: 'sayNothing', bindKey: 'useSayNothing', helpKey: 'sayNothing', classes: 'mt-4' },
+    {
+        id: 'adv.sayNothing', type: 'text', labelKey: 'sayNothing', bindKey: 'sayNothingText', helpKey: 'sayNothing',
+        classes: 'mt-4', options: { placeholder: 'Leave it blank to not send' }
+    },
     { id: 'adv.showUnrec', type: 'check', labelKey: 'showUnrecommended', bindKey: 'showUnrecommended', helpKey: 'showUnrecommended', classes: 'mt-4' },
     { id: 'adv.imgComp', type: 'check', labelKey: 'imageCompression', bindKey: 'imageCompression', helpKey: 'imageCompression', classes: 'mt-4' },
     { id: 'adv.useExp', type: 'check', labelKey: 'useExperimental', bindKey: 'useExperimental', helpKey: 'useExperimental', classes: 'mt-4' },

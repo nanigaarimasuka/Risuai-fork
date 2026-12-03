@@ -172,10 +172,11 @@
         if(messageInput === ''){
             if(DBState.db.characters[selectedChar].type !== 'group'){
                 if(cha.length === 0 || cha[cha.length - 1].role !== 'user'){
-                    if(DBState.db.useSayNothing){
+                    const sayNothingText = DBState.db.sayNothingText ?? (DBState.db.useSayNothing ? '*says nothing*' : '')
+                    if(sayNothingText !== ''){
                         cha.push({
                             role: 'user',
-                            data: '*says nothing*',
+                            data: sayNothingText,
                             name: $ConnectionOpenStore ? DBState.db.username : null
                         })
                     }

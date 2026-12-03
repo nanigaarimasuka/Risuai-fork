@@ -204,6 +204,10 @@ export function setDatabase(data:Database){
     if(checkNullish(data.useSayNothing)){
         data.useSayNothing = true
     }
+    if(checkNullish(data.sayNothingText)){
+        // Carries over the old checkbox: off means nothing is sent.
+        data.sayNothingText = data.useSayNothing ? '*says nothing*' : ''
+    }
     if(checkNullish(data.bias)){
         data.bias = []
     }
@@ -888,6 +892,7 @@ export interface Database{
     localNetworkTimeoutSec:number
     emotionPrompt2:string
     useSayNothing:boolean
+    sayNothingText:string
     didFirstSetup: boolean
     showUnrecommended:boolean
     elevenLabKey:string
