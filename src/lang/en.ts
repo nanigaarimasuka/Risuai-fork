@@ -140,7 +140,7 @@ export const languageEnglish = {
         lorePlus: "LoreBook+ is a experimental feature that uses vectordb instead of just string matching for better bot making experience and better matching performace.",
         topP: "Top P is a probability threshold for nucleus sampling. Model considers the results of the tokens with top_p probability mass.",
         openAIFixer: "OpenAI Fixer is a plugin that fixes some of the problems of OpenAI.",
-        sayNothing: "If enabled, it will input 'say nothing' when no string inputed.",
+        sayNothing: "Sent in place of an empty input. Leave it blank to send nothing.",
         showUnrecommended: "If enabled, it will show unrecommended, deprecated settings. It is NOT RECOMMENDED to use these settings.",
         streamingDisplayOptimizationMode:
             "Reduces display lag when long responses are streamed with heavy post-processing, such as regex-based scripts. This can help on mobile or low-end devices.\n\n" +
@@ -891,7 +891,7 @@ export const languageEnglish = {
     clearImageCache: "Clear Image Cache",
     clearImageCacheConfirm: "Clear the image cache and reload? Use this when images show up broken. Your data is not deleted; images are loaded again from your saved files.",
     waifuWidth2: "Waifu Character Size",
-    sayNothing: "Input 'say nothing' when no string inputed",
+    sayNothing: "Text sent for an empty input",
     regexScript: "Regex Script",
     type: "Type",
     editInput: "Modify Input",
