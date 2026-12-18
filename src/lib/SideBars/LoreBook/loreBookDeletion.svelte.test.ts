@@ -36,6 +36,7 @@ vi.mock('sortablejs/modular/sortable.core.esm.js', () => ({
 vi.mock('../../Others/Help.svelte', () => ({ default: () => {} }))
 vi.mock('../../UI/GUI/TextAreaInput.svelte', () => ({ default: () => {} }))
 vi.mock('@lucide/svelte', () => ({
+    ArrowRightLeftIcon: () => {},
     XIcon: () => {},
     LinkIcon: () => {},
     SunIcon: () => {},

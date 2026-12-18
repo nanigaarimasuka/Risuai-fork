@@ -30,9 +30,13 @@
         lorePlus?: boolean;
         externalLoreBooks?: loreBook[];
         showFolder?: string
+        // [fork] The list these entries are in, for moving them to the other.
+        loreSide?: 'character' | 'chat' | null
     }
 
-    let { globalMode = false, submenu = 0, lorePlus = false, externalLoreBooks = null, showFolder = '' }: Props = $props();
+    let { globalMode = false, submenu = 0, lorePlus = false, externalLoreBooks = null, showFolder = '', loreSide = null }: Props = $props();
+    // [fork] A folder's list is given its parent's side; the top lists know theirs.
+    let entrySide = $derived(externalLoreBooks ? loreSide : globalMode ? null : submenu === 0 ? 'character' : submenu === 1 ? 'chat' : null)
     let stb: Sortable = null
     let ele: HTMLDivElement = $state()
     let sorted = $state(0)
@@ -387,6 +391,7 @@
                         onRemove={() => removeBook(externalLoreBooks, book)}
                         onOpen={(isDetail = true) => onOpen(isDetail, book)}
                         onClose={(isDetail = true) => onClose(isDetail, book)}
+                        loreSide={entrySide}
                         bind:externalLoreBooks={externalLoreBooks} />
                     {:else}
                         <!-- Hidden marker for filtered items (for SortableJS) -->
@@ -409,6 +414,7 @@
                         onRemove={() => removeBook(DBState.db.characters[$selectedCharID].globalLore, book)}
                         onOpen={(isDetail = true) => onOpen(isDetail, book)}
                         onClose={(isDetail = true) => onClose(isDetail, book)}
+                        loreSide={entrySide}
                         lorePlus={lorePlus} bind:externalLoreBooks={DBState.db.characters[$selectedCharID].globalLore}/>
                     {:else}
                         <!-- Hidden marker for filtered items (for SortableJS) -->
@@ -431,6 +437,7 @@
                         onRemove={() => removeBook(DBState.db.characters[$selectedCharID].chats[DBState.db.characters[$selectedCharID].chatPage].localLore, book)}
                         onOpen={(isDetail = true) => onOpen(isDetail, book)}
                         onClose={(isDetail = true) => onClose(isDetail, book)}
+                        loreSide={entrySide}
                         lorePlus={lorePlus} bind:externalLoreBooks={DBState.db.characters[$selectedCharID].chats[DBState.db.characters[$selectedCharID].chatPage].localLore}/>
                     {:else}
                         <!-- Hidden marker for filtered items (for SortableJS) -->
