@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { XIcon, LinkIcon, SunIcon, BookCopyIcon, FolderIcon, FolderOpen, PlusIcon } from "@lucide/svelte";
+    import { XIcon, LinkIcon, SunIcon, BookCopyIcon, FolderIcon, FolderOpen, PlusIcon, ArrowRightLeftIcon } from "@lucide/svelte";
     import { v4 } from "uuid";
     import { language } from "../../../lang";
     import { getCurrentCharacter, getCurrentChat, type loreBook } from "../../../ts/storage/database.svelte";
@@ -25,6 +25,8 @@
         isOpen?: boolean;
         openFolders?: number;
         isLastInContainer?: boolean;
+        // [fork] 'character' or 'chat' when the entry can move to the other list.
+        loreSide?: 'character' | 'chat' | null;
     }
 
     let {
@@ -38,7 +40,8 @@
         idgroup,
         isOpen = false,
         openFolders = 0,
-        isLastInContainer = false
+        isLastInContainer = false,
+        loreSide = null
     }: Props = $props();
     
     let open = $derived(isOpen)
@@ -84,6 +87,29 @@
         }else{
             deactivateLocally(book)
         }
+    }
+    // [fork] Move this entry to the other list (character <-> current chat).
+    // It leaves its folder, which the other list may not have.
+    async function moveToOtherLorebook(){
+        const side = loreSide
+        if(!side) return
+        const name = value.comment || value.key || 'Unnamed Lore'
+        const message = side === 'chat' ? language.loreMoveToCharacterConfirm : language.loreMoveToChatConfirm
+        if(!await alertConfirm(message + name)) return
+        const character = getCurrentCharacter()
+        const chat = getCurrentChat()
+        if(!character || !chat) return
+        const moved: loreBook = { ...$state.snapshot(value) }
+        delete moved.folder
+        if(side === 'character'){
+            // A chat lorebook cannot hold a link to its own entry.
+            deactivateLocally(value)
+            chat.localLore.push(moved)
+        } else {
+            character.globalLore.push(moved)
+        }
+        // The list's removal closes the entry if it is open.
+        onRemove()
     }
     function getParentLoreName(book: loreBook){
         if(book.mode === 'child'){
@@ -152,6 +178,14 @@
                 <LinkIcon size={20} />
             {/if}
         </button>
+        {#if loreSide && value.mode !== 'folder'}
+            <button class="mr-1 text-textcolor2 hover:text-textcolor"
+                title={loreSide === 'chat' ? language.loreMoveToCharacter : language.loreMoveToChat}
+                aria-label={loreSide === 'chat' ? language.loreMoveToCharacter : language.loreMoveToChat}
+                onclick={moveToOtherLorebook}>
+                <ArrowRightLeftIcon size={20} />
+            </button>
+        {/if}
         <button class="valuer" onclick={async () => {
             let shouldRemove = true;
             if (value.mode === 'folder' && externalLoreBooks.some(e => e.folder === value.key)) {
@@ -199,7 +233,7 @@
             <TextInput size="sm" bind:value={value.comment}/>
 
             <div class="mt-4">
-                <LoreBookList externalLoreBooks={externalLoreBooks} showFolder={value.key} />
+                <LoreBookList externalLoreBooks={externalLoreBooks} showFolder={value.key} loreSide={loreSide} />
             </div>
             
             <div class="mt-2 flex gap-1">
