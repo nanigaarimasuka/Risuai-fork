@@ -69,15 +69,34 @@ export async function importRegex(o?:customscript[]):Promise<customscript[]>{
 let bestMatchCache = new Map<string, string>()
 let processScriptCache = new Map<string, string>()
 
+// A number for each set of scripts seen, so that a cache key does not hold the
+// text of every script again for each message.
+let scriptSetIds = new Map<string, number>()
+let nextScriptSetId = 0
+
+function getScriptSetId(scriptSet: string) {
+    let id = scriptSetIds.get(scriptSet)
+    if(id === undefined){
+        // Scripts read with CBS can differ for every message. Ids are never
+        // given twice, so forgetting some only misses the cache.
+        if(scriptSetIds.size >= 32){
+            scriptSetIds.clear()
+        }
+        id = nextScriptSetId++
+        scriptSetIds.set(scriptSet, id)
+    }
+    return id
+}
+
 function generateScriptCacheKey(scripts: customscript[], data: string, mode: ScriptMode, chatID = -1, cbsConditions: CbsConditions = {}) {
-    let hash = data + '|||' + mode + '|||';
+    let scriptSet = ''
     for (const script of scripts) {
         if(script.type !== mode){
             continue
         }
-        hash += `${script.flag?.includes('<cbs>') ? risuChatParser(script.in, { chatID: chatID, cbsConditions }) : script.in}|||${script.out}${chatID}|||${script.flag ?? ''}|||${script.ableFlag ? 1 : 0}`;
+        scriptSet += `${script.flag?.includes('<cbs>') ? risuChatParser(script.in, { chatID: chatID, cbsConditions }) : script.in}|||${script.out}|||${script.flag ?? ''}|||${script.ableFlag ? 1 : 0}|||`;
     }
-    return hash;
+    return `${mode}|||${getScriptSetId(scriptSet)}|||${chatID}|||${data}`;
 }
 
 function cacheScript(hash:string, result:string){

@@ -97,6 +97,26 @@ export async function loadLoreBookV3Prompt(){
         activated: string
     }[] = []
 
+    // Texts are searched once per lorebook entry; each is prepared only once.
+    const searchTexts = new Map<string, string>()
+    const toSearchText = (text:string) => {
+        let searchText = searchTexts.get(text)
+        if(searchText === undefined){
+            searchText = text.toLocaleLowerCase().replace(/\{\{\/\/(.+?)\}\}/g,'').replace(/\{\{comment:(.+?)\}\}/g,'')
+            searchTexts.set(text, searchText)
+        }
+        return searchText
+    }
+    const spacelessTexts = new Map<string, string>()
+    const withoutSpaces = (text:string) => {
+        let spaceless = spacelessTexts.get(text)
+        if(spaceless === undefined){
+            spaceless = text.replace(/ /g,'')
+            spacelessTexts.set(text, spaceless)
+        }
+        return spaceless
+    }
+
     const searchMatch = (messages:Message[],arg:{
         keys:string[],
         searchDepth:number,
@@ -179,8 +199,8 @@ export async function loadLoreBookV3Prompt(){
         mList = mList.map((m) => {
             return {
                 source: m.source,
-                prompt: m.prompt.toLocaleLowerCase().replace(/\{\{\/\/(.+?)\}\}/g,'').replace(/\{\{comment:(.+?)\}\}/g,''),
-                data: m.data.toLocaleLowerCase().replace(/\{\{\/\/(.+?)\}\}/g,'').replace(/\{\{comment:(.+?)\}\}/g,'')
+                prompt: toSearchText(m.prompt),
+                data: toSearchText(m.data)
             }
         })
 
@@ -208,7 +228,7 @@ export async function loadLoreBookV3Prompt(){
                 }
             }
             else{
-                mText = mText.replace(/ /g,'')
+                mText = withoutSpaces(mText)
                 for(const key of arg.keys){
                     const realKey = key.toLocaleLowerCase().replace(/ /g,'')
                     if(mText.includes(realKey)){
