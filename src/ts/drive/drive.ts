@@ -134,14 +134,6 @@ export async function checkDriverInit() {
 }
 
 let lastSaved:number = parseInt(localStorage.getItem('risu_lastsaved') ?? '-1')
-let BackupDb:Database = null
-
-
-export function syncDrive() {
-    BackupDb = safeStructuredClone(getDatabase())
-    return
-}
-
 
 /** Returns false if the backup failed; the error is already shown to the user. */
 async function backupDrive(ACCESS_TOKEN:string):Promise<boolean> {
