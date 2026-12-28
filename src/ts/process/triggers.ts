@@ -6,7 +6,8 @@ import { getModuleTriggers } from "./modules";
 import { get } from "svelte/store";
 import { ReloadChatPointer, ReloadGUIPointer, selectedCharID, CurrentTriggerIdStore, DBState } from "../stores.svelte";
 import { processMultiCommand } from "./command";
-import { parseKeyValue, sleep } from "../util";
+import { sleep } from "../util";
+import { getDefaultVariable } from "../parser/chatVar.svelte";
 import { alertError, alertInput, alertNormal, alertSelect } from "../alert";
 import type { OpenAIChat } from "./index.svelte";
 import { HypaProcesser } from "./memory/hypamemory";
@@ -1111,7 +1112,6 @@ export async function runTrigger(char:character,mode:triggerMode, arg:{
         lowLevelAccess: CharacterlowLevelAccess
     })).concat(getModuleTriggers())
     const db = getDatabase()
-    const defaultVariables = parseKeyValue(char.defaultVariables).concat(parseKeyValue(db.templateDefaultVariables))
     let chat = copies ? safeStructuredClone(arg.chat ?? char.chats[char.chatPage]) : (arg.chat ?? char.chats[char.chatPage])
     
     const previousTriggerId = get(CurrentTriggerIdStore)
@@ -1214,11 +1214,9 @@ export async function runTrigger(char:character,mode:triggerMode, arg:{
         
         const state = chat.scriptstate?.['$' + key]
         if(state === undefined || state === null){
-            const findResult = defaultVariables.find((f) => {
-                return f[0] === key
-            })
-            if(findResult){
-                return findResult[1]
+            const defaultValue = getDefaultVariable(char, key)
+            if(defaultValue !== undefined){
+                return defaultValue
             }
             if(arg.displayMode){
                 return tempVars[key] ?? 'null'

@@ -57,6 +57,19 @@ const anyValidDefaultVarValue = fc
   .map(JSON.stringify)
   .filter((s) => s !== undefined && !/[=\n]/.test(s))
 
+test('Default variables keep the first value and follow edits', () => {
+  const char = DBState.db.characters[0]
+  char.defaultVariables = 'a=1\na=2\nb=3=4\nempty='
+  DBState.db.templateDefaultVariables = 'a=9\nc=5'
+  const read = () => ['a', 'b', 'c', 'empty', 'missing'].map(getChatVar)
+  expect(read()).toEqual(['1', '3', '5', 'null', 'null'])
+  expect(read()).toEqual(['1', '3', '5', 'null', 'null'])
+  char.defaultVariables = 'b=7'
+  expect(read()).toEqual(['9', '7', '5', 'null', 'null'])
+  char.defaultVariables = ''
+  DBState.db.templateDefaultVariables = ''
+})
+
 beforeEach(() => {
   vi.resetAllMocks()
   resetChatVariables()
