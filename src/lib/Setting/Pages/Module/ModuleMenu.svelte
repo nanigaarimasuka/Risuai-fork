@@ -29,7 +29,8 @@
     let assetFilePath:string[] = $state([])
 
     $effect.pre(() => {
-        if(DBState.db.useAdditionalAssetsPreview){
+        // Only on the asset tab: each preview loads the whole asset file.
+        if(submenu === 5 && DBState.db.useAdditionalAssetsPreview){
             if(currentModule?.assets){
                 for(let i = 0; i < currentModule.assets.length; i++){
                     if(currentModule.assets[i].length > 2 && currentModule.assets[i][2]) {
@@ -284,7 +285,7 @@
                                 {:else if assetFileExtensions[i] === 'mp3'}
                                     <audio controls class="mt-2 px-2 w-full h-16 m-1 rounded-md" loop><source src={assetFilePath[i]} type="audio/mpeg"></audio>
                                 {:else}
-                                    <img src={assetFilePath[i]} class="w-16 h-16 m-1 rounded-md" alt={assets[0]}/>
+                                    <img src={assetFilePath[i]} loading="lazy" class="w-16 h-16 m-1 rounded-md" alt={assets[0]}/>
                                 {/if}
                             {/if}
                             <TextInput fullwidth size="sm" marginBottom bind:value={currentModule.assets[i][0]} placeholder="..." />
