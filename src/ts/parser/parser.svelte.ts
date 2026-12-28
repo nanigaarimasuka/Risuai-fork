@@ -1654,6 +1654,26 @@ function blockEndMatcher(p1:string,type:{type:blockMatch,type2?:string,mode?:str
     }
 }
 
+const nameTag = /\<(user|char|bot)\>/i
+
+/** False when risuChatParser would give the text back as it is. */
+function hasMacro(text:string){
+    return text.includes('{{') || text.includes('{#') || nameTag.test(text)
+}
+
+/** The end of the run of ordinary characters that starts at `start`. */
+function plainRunEnd(text:string, start:number){
+    let end = start + 1
+    while(end < text.length){
+        const code = text.charCodeAt(end)
+        if(code === 0x7b /* { */ || code === 0x7d /* } */ || code === 0x23 /* # */){
+            break
+        }
+        end++
+    }
+    return end
+}
+
 export function risuChatParser(da:string, arg:{
     chatID?:number
     db?:Database
@@ -1698,6 +1718,11 @@ export function risuChatParser(da:string, arg:{
         }
     }
 
+    // Sending a message parses the whole chat, and most messages have no macro.
+    if(!hasMacro(da) && (arg.callStack ?? 0) < 20){
+        return da
+    }
+
     if(!db?.useLegacyCBS && isRapidCBSReady() && !arg.functions && !arg.var && !arg.callStack){
         try {
             return renderRapidCBS(da, {
@@ -1727,6 +1752,12 @@ export function risuChatParser(da:string, arg:{
         }
     }
 
+    arg.callStack = (arg.callStack ?? 0) + 1
+
+    if(arg.callStack > 20){
+        return 'ERROR: Call stack limit reached'
+    }
+
     let pointer = 0;
     let nested:string[] = [""]
     let stackType = new Uint8Array(512)
@@ -1747,12 +1778,6 @@ export function risuChatParser(da:string, arg:{
         data:string,
         arg:string[]
     }> = arg.functions ?? (new Map())
-
-    arg.callStack = (arg.callStack ?? 0) + 1
-
-    if(arg.callStack > 20){
-        return 'ERROR: Call stack limit reached'
-    }
 
     const matcherObj = {
         chatID: chatID,
@@ -1933,7 +1958,11 @@ export function risuChatParser(da:string, arg:{
                 break
             }
             default:{
-                nested[0] += da[pointer]
+                // A run at a time: adding single characters builds a string
+                // of as many pieces, which takes many times its size.
+                const end = plainRunEnd(da, pointer)
+                nested[0] += da.slice(pointer, end)
+                pointer = end - 1
                 break
             }
         }

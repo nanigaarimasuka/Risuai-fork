@@ -154,10 +154,14 @@ export async function sendChat(chatProcessIndex = -1,arg:{
 
 
     function runCurrentChatFunction(chat:Chat){
-        chat.message = chat.message.map((v) => {
-            v.data = risuChatParser(v.data, {chara: currentChar, runVar: true})
-            return v
-        })
+        // The list stays the same one: a new list makes the chat screen and
+        // the save go through every message.
+        for(const v of chat.message){
+            const parsed = risuChatParser(v.data, {chara: currentChar, runVar: true})
+            if(parsed !== v.data){
+                v.data = parsed
+            }
+        }
         return chat
     }
 
