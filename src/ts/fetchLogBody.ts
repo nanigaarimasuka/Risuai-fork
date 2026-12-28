@@ -19,3 +19,23 @@ export function fetchLogBodyText(body: Uint8Array | undefined, headers?: { [key:
     }
     return new TextDecoder().decode(body)
 }
+
+/**
+ * Gives a log entry the text of a request body once somebody reads it. A
+ * plugin sends megabytes, compressed, several times a turn, and the log is
+ * hardly ever opened: until then the entry holds the bytes that were sent.
+ */
+export function logBodyOnDemand(entry: { body: string }, body: Uint8Array | undefined, headers?: { [key: string]: string }) {
+    let text: string | undefined
+    Object.defineProperty(entry, 'body', {
+        configurable: true,
+        enumerable: true,
+        get: () => {
+            if (text === undefined) {
+                text = fetchLogBodyText(body, headers)
+                body = undefined
+            }
+            return text
+        },
+    })
+}

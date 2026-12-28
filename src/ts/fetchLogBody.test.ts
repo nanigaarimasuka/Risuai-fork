@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { gzipSync } from "fflate"
-import { fetchLogBodyText } from "./fetchLogBody"
+import { fetchLogBodyText, logBodyOnDemand } from "./fetchLogBody"
 
 describe("fetchLogBodyText", () => {
     const text = JSON.stringify({ entries: ["같은 문장", "second"] })
@@ -20,5 +20,12 @@ describe("fetchLogBodyText", () => {
 
     it("logs nothing for a request without a body", () => {
         expect(fetchLogBodyText(undefined, {})).toBe("")
+    })
+
+    it("gives a log entry its body when read, also to copies", () => {
+        const entry = { body: "", url: "x" }
+        logBodyOnDemand(entry, gzipSync(bytes), { "Content-Encoding": "gzip" })
+        expect({ ...entry }).toEqual({ body: text, url: "x" })
+        expect(entry.body).toBe(text)
     })
 })

@@ -40,7 +40,7 @@ import { updateGuisize } from "./gui/guisize";
 import { updateLorebooks } from "./characters";
 import { initMobileGesture } from "./hotkey";
 import { fetch as TauriHTTPFetch } from '@tauri-apps/plugin-http';
-import { fetchLogBodyText } from "./fetchLogBody";
+import { logBodyOnDemand } from "./fetchLogBody";
 import { moduleUpdate } from "./process/modules";
 import type { AccountStorage } from "./storage/accountStorage";
 import { getColdStorageItem, makeColdData } from "./process/coldstorage.svelte";
@@ -2096,8 +2096,8 @@ export async function fetchNative(url: string, arg: {
     const shouldLogFetch = arg.logFetch ?? true
     let fetchLogEntry: fetchLog | null = null
     if (shouldLogFetch) {
-        const fetchLogIndex = addFetchLog({
-            body: fetchLogBodyText(realBody, headers),
+        addFetchLog({
+            body: '',
             headers: arg.headers,
             response: 'Streamed Fetch',
             success: true,
@@ -2105,7 +2105,8 @@ export async function fetchNative(url: string, arg: {
             resType: 'stream',
             chatId: arg.chatId,
         })
-        fetchLogEntry = fetchLog[fetchLogIndex] ?? null
+        fetchLogEntry = fetchLog[0]
+        logBodyOnDemand(fetchLogEntry, realBody, headers)
     }
     try {
         if (window.userScriptFetch && !throughProxy) {
