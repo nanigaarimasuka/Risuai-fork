@@ -1055,6 +1055,31 @@ async function collectStreamingText(stream: ReadableStream<{ [key: string]: stri
     return lastChunk
 }
 
+/** Whether any trigger of the character or its modules runs in this mode. */
+function hasTriggerToRun(char:character, mode:triggerMode, manualName?:string){
+    return (char.triggerscript ?? []).concat(getModuleTriggers()).some((trigger) => {
+        // The same choice runTrigger makes for each trigger: code triggers
+        // always run and look at the mode themselves.
+        const type = trigger.effect[0]?.type
+        if(type === 'triggercode' || type === 'triggerlua'){
+            return true
+        }
+        return manualName ? trigger.comment === manualName : trigger.type === mode
+    })
+}
+
+/**
+ * Copies a character for its triggers, which may change the copy. Only the
+ * open chat is copied with it: a trigger works on that one, and the others
+ * can be megabytes of messages.
+ */
+function copyForTriggers(char:character):character{
+    const { chats, ...rest } = char
+    const copy = safeStructuredClone(rest) as character
+    copy.chats = chats.map((chat, index) => index === char.chatPage ? safeStructuredClone(chat) : chat)
+    return copy
+}
+
 export async function runTrigger(char:character,mode:triggerMode, arg:{
     chat: Chat,
     recursiveCount?: number
@@ -1067,7 +1092,10 @@ export async function runTrigger(char:character,mode:triggerMode, arg:{
     tempVars?: Record<string, string>
 }){
     arg.recursiveCount ??= 0
-    char = arg.displayMode ? char : safeStructuredClone(char)
+    const copies = !arg.displayMode && hasTriggerToRun(char, mode, arg.manualName)
+    if(copies){
+        char = copyForTriggers(char)
+    }
     let varChanged = false
     let stopSending = arg.stopSending ?? false
     const CharacterlowLevelAccess = char.lowLevelAccess ?? false
@@ -1084,7 +1112,7 @@ export async function runTrigger(char:character,mode:triggerMode, arg:{
     })).concat(getModuleTriggers())
     const db = getDatabase()
     const defaultVariables = parseKeyValue(char.defaultVariables).concat(parseKeyValue(db.templateDefaultVariables))
-    let chat = arg.displayMode ? arg.chat : safeStructuredClone(arg.chat ?? char.chats[char.chatPage])
+    let chat = copies ? safeStructuredClone(arg.chat ?? char.chats[char.chatPage]) : (arg.chat ?? char.chats[char.chatPage])
     
     const previousTriggerId = get(CurrentTriggerIdStore)
     const shouldSetTriggerId = !arg.displayMode && mode !== 'display'
