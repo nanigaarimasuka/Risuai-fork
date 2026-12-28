@@ -613,6 +613,7 @@ async function cleanChunks(options:{
     }
     else {
         const indexes = await forageStorage.keys()
+        const storedKeys = new Set(indexes)
         const characterIds = new Set<string>(
             db.characters.map((v) => v.chaId)
         )
@@ -633,7 +634,7 @@ async function cleanChunks(options:{
                     let okayToDelete = false
                     try {
                         const metaPath = asset + '.meta'
-                        const metaExists = (await forageStorage.keys()).includes(metaPath)
+                        const metaExists = storedKeys.has(metaPath)
                         if (metaExists) {
                             const metaData: Uint8Array = await forageStorage.getItem(metaPath) as unknown as Uint8Array
                             const metaJson = JSON.parse(new TextDecoder().decode(metaData))
