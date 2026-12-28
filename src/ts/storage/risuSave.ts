@@ -6,6 +6,7 @@ import { forageStorage } from "../globalApi.svelte";
 import { isNodeServer, isTauri } from "src/ts/platform"
 import type { SaveKVData, SaveKVSource } from "./saveKV"
 import type { SaveLayout } from "./savePatch"
+import { SaveBlockCache, saveBlockCacheKey, type CachedSaveBlock } from "./saveBlockCache"
 import {
     writeFile,
     BaseDirectory,
@@ -185,6 +186,25 @@ type EncodeBlockOption = {
 const risuSaveCacheForage = localforage.createInstance({
     name: 'risuSaveCache'
 });
+const saveBlockCache = new SaveBlockCache(risuSaveCacheForage);
+
+async function gunzipBlock(blockData: Uint8Array): Promise<Uint8Array> {
+    await checkCompressionStreams();
+    const cs = new DecompressionStream('gzip');
+    const writer = cs.writable.getWriter();
+    writer.write(blockData as any);
+    writer.close();
+    return new Uint8Array(await new Response(cs.readable).arrayBuffer());
+}
+
+/** The content of a cached block; versions before SaveBlockCache kept it as text. */
+async function cachedBlockContent(block: CachedSaveBlock | { data: string }): Promise<string> {
+    if('data' in block){
+        return block.data;
+    }
+    return new TextDecoder().decode(block.compression ? await gunzipBlock(block.bytes) : block.bytes);
+}
+
 export class RisuSaveEncoder {
 
     private blocks: { [key: string]: Uint8Array } = {};
@@ -705,10 +725,11 @@ export class RisuSaveEncoder {
         buf.set(new Uint8Array(lengthBuf), 3 + nameBuf.length);
         buf.set(databuf, 7 + nameBuf.length);
         if(this.cacheBlocks && cacheBlock){
-            await risuSaveCacheForage.setItem(`risuSaveBlock_${arg.name}`, {
+            saveBlockCache.put({
                 type: arg.type,
-                data: arg.data,
                 name: arg.name,
+                bytes: buf.subarray(7 + nameBuf.length),
+                compression: arg.compression,
             });
         }
         return buf;
@@ -796,14 +817,7 @@ export class RisuSaveDecoder {
                 offset += length;
 
                 if (compression) {
-                    //decode using DecompressionStream
-                    await checkCompressionStreams();
-                    const cs = new DecompressionStream('gzip');
-                    const writer = cs.writable.getWriter();
-                    writer.write(blockData as any);
-                    writer.close();
-                    const buf = await new Response(cs.readable).arrayBuffer();
-                    blockData = new Uint8Array(buf);
+                    blockData = await gunzipBlock(blockData);
                 }
 
                 loadedBlocks.add(name);
@@ -840,18 +854,14 @@ export class RisuSaveDecoder {
                                     if(!loadedBlocks.has(dirKey)){
                                         try {
                                             console.log(`Loading directory block ${dirKey} from cache`);
-                                            const dirData:{
-                                                type:RisuSaveType
-                                                data:string
-                                                name:string
-                                            } = await risuSaveCacheForage.getItem(`risuSaveBlock_${dirKey}`) as any;
+                                            const dirData = await risuSaveCacheForage.getItem(saveBlockCacheKey(dirKey)) as CachedSaveBlock | { type: RisuSaveType, name: string, data: string } | null;
 
                                             if(dirData){
                                                 this.blocks.push({
                                                     name: dirData.name,
                                                     type: dirData.type,
                                                     compression: false,
-                                                    content: dirData.data
+                                                    content: await cachedBlockContent(dirData)
                                                 });
                                                 loadedBlocks.add(dirKey);
                                             }

@@ -11,6 +11,17 @@ const mocks = vi.hoisted(() => {
     }
 })
 
+// The cache waits 30 seconds before it writes; here it writes at once.
+vi.mock('./saveBlockCache', async (importOriginal) => {
+    const original = await importOriginal<typeof import('./saveBlockCache')>()
+    class ImmediateCache extends original.SaveBlockCache {
+        put(...args: Parameters<InstanceType<typeof original.SaveBlockCache>['put']>) {
+            super.put(...args)
+            void this.flush()
+        }
+    }
+    return { ...original, SaveBlockCache: ImmediateCache }
+})
 vi.mock('@tauri-apps/plugin-fs', () => ({
     writeFile: vi.fn(),
     exists: vi.fn(async () => false),
