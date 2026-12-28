@@ -24,7 +24,8 @@ const crypto = require('crypto')
 const rateLimit = require('express-rate-limit');
 const { WebSocketServer } = require('ws');
 const { patchFile } = require('./savePatch.cjs');
-const { sendSavedFile } = require('./sendSavedFile.cjs');
+const { sendSavedFile, pageScripts } = require('./sendSavedFile.cjs');
+app.use('/assets', pageScripts(path.join(process.cwd(), 'dist', 'assets')));
 app.use(express.static(path.join(process.cwd(), 'dist'), {index: false}));
 app.use(express.json({ limit: requestBodyLimit }));
 app.use(express.raw({ type: 'application/octet-stream', limit: requestBodyLimit }));
@@ -1313,7 +1314,9 @@ app.get('/api/list', authenticatedRouteLimiter, async (req, res, next) => {
         return;
     }
     try {
-        const data = (await fs.readdir(path.join(savePath))).map((v) => {
+        const prefix = typeof req.query.prefix === 'string' ? req.query.prefix : '';
+        const hexPrefix = Buffer.from(prefix, 'utf-8').toString('hex');
+        const data = (await fs.readdir(path.join(savePath))).filter((v) => v.startsWith(hexPrefix)).map((v) => {
             return Buffer.from(v, 'hex').toString('utf-8')
         })
         res.send({

@@ -55,9 +55,14 @@ export class AutoStorage{
         }
         return false
     }
-    async keys():Promise<string[]>{
+    /** The names of the stored files, of those starting with prefix if given. */
+    async keys(prefix = ''):Promise<string[]>{
         await this.Init()
-        return await this.realStorage.keys()
+        if(this.realStorage instanceof NodeStorage){
+            return await this.realStorage.keys(prefix)
+        }
+        const keys = await this.realStorage.keys()
+        return prefix ? keys.filter((key) => key.startsWith(prefix)) : keys
 
     }
     async removeItem(key:string){

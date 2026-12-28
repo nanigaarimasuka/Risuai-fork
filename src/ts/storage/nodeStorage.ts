@@ -270,9 +270,10 @@ export class NodeStorage{
         }
         return data
     }
-    async keys():Promise<string[]>{
+    /** The names of the stored files, of those starting with prefix if given. */
+    async keys(prefix = ''):Promise<string[]>{
         await this.checkAuth()
-        const da = await fetch('/api/list', {
+        const da = await fetch('/api/list' + (prefix ? '?prefix=' + encodeURIComponent(prefix) : ''), {
             method: "GET",
             headers:{
                 'risu-auth': await this.createAuth()

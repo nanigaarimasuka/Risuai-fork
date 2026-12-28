@@ -1,6 +1,7 @@
 // Sends a stored file so that a client that has it already gets a 304, and any
 // other gets it as gzip when that makes it smaller.
 const fs = require('fs/promises');
+const path = require('path');
 const { promisify } = require('util');
 const { pipeline } = require('stream/promises');
 const zlib = require('zlib');
@@ -18,13 +19,15 @@ async function shrinks(handle, size) {
     return (await gzip(sample, { level: LEVEL })).length < sample.length * 0.9;
 }
 
-async function sendSavedFile(req, res, filePath) {
+async function sendSavedFile(req, res, filePath, {
+    type = 'application/octet-stream',
+    cacheControl = 'private, no-cache', // always ask first: another device may have saved
+} = {}) {
     const handle = await fs.open(filePath);
     try {
         const { size, mtimeMs } = await handle.stat();
-        res.setHeader('Content-Type', 'application/octet-stream');
-        // Always ask first: another device may have saved.
-        res.setHeader('Cache-Control', 'private, no-cache');
+        res.setHeader('Content-Type', type);
+        res.setHeader('Cache-Control', cacheControl);
         res.setHeader('ETag', `W/"${size.toString(16)}-${mtimeMs.toString(16)}"`);
         res.vary('Accept-Encoding');
         if (req.fresh) {
@@ -50,4 +53,34 @@ async function sendSavedFile(req, res, filePath) {
     }
 }
 
-module.exports = { sendSavedFile };
+const ASSET_TYPES = {
+    '.js': 'application/javascript; charset=UTF-8',
+    '.css': 'text/css; charset=UTF-8',
+    '.wasm': 'application/wasm',
+};
+
+// Serves the scripts of the page. Their names hold a hash of what is in them,
+// so a browser that has one never needs to ask for it again.
+function pageScripts(dir) {
+    return async (req, res, next) => {
+        const [, name, extension] = /^\/([\w.-]+-(?=[\w-]*[A-Z0-9])[\w-]{8}(\.(?:js|css|wasm)))$/.exec(req.path) ?? [];
+        if (!name || (req.method !== 'GET' && req.method !== 'HEAD')) {
+            next();
+            return;
+        }
+        try {
+            await sendSavedFile(req, res, path.join(dir, name), {
+                type: ASSET_TYPES[extension],
+                cacheControl: 'public, max-age=31536000, immutable',
+            });
+        } catch (error) {
+            if (res.headersSent) {
+                res.destroy();
+            } else {
+                next(error.code === 'ENOENT' ? undefined : error);
+            }
+        }
+    };
+}
+
+module.exports = { sendSavedFile, pageScripts };

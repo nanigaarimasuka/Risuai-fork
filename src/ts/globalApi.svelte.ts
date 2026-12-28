@@ -820,7 +820,7 @@ export async function getDbBackups() {
             }
         }
 
-        const keys = await forageStorage.keys()
+        const keys = await forageStorage.keys(dbBackupPrefix)
         const backups = keys
             .map(parseDbBackupKey)
             .filter((key): key is number => key !== null)

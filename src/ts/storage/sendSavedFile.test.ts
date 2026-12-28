@@ -7,7 +7,7 @@ import { mkdtemp, rm, utimes, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { gunzipSync } from "node:zlib"
-import { sendSavedFile } from "../../../server/node/sendSavedFile.cjs"
+import { pageScripts, sendSavedFile } from "../../../server/node/sendSavedFile.cjs"
 
 let dir: string
 let server: http.Server
@@ -15,6 +15,7 @@ let server: http.Server
 beforeAll(async () => {
     dir = await mkdtemp(path.join(tmpdir(), "risu-read-"))
     const app = express()
+    app.use("/assets", pageScripts(dir), (req, res) => { res.status(200).send("static") })
     app.get("/:name", (req, res, next) => sendSavedFile(req, res, path.join(dir, req.params.name)).catch(next))
     server = await new Promise(resolve => { const s = app.listen(0, "127.0.0.1", () => resolve(s)) })
 })
@@ -71,4 +72,18 @@ test("an empty file gives an empty answer", async () => {
     await writeFile(path.join(dir, "empty"), "")
     const answer = await get("empty", { "accept-encoding": "gzip" })
     expect([answer.status, answer.body.length]).toEqual([200, 0])
+})
+
+test("a page script is sent as gzip and kept by the browser", async () => {
+    const script = "console.log('안녕');".repeat(1000)
+    await writeFile(path.join(dir, "index-Dod4Rbkq.js"), script)
+    await writeFile(path.join(dir, "translator-worker.js"), script)
+    const answer = await get("assets/index-Dod4Rbkq.js", { "accept-encoding": "gzip" })
+    expect(answer.headers["cache-control"]).toContain("immutable")
+    expect(answer.headers["content-type"]).toContain("application/javascript")
+    expect(gunzipSync(answer.body).toString()).toBe(script)
+    // Names without a hash, missing files and other kinds go to the static files.
+    for (const name of ["translator-worker.js", "index-Aaaaaaa1.js", "index-Dod4Rbkq.js.map", "..%2findex-Dod4Rbkq.js"]) {
+        expect((await get("assets/" + name)).body.toString()).toBe("static")
+    }
 })

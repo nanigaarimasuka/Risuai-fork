@@ -750,7 +750,7 @@ export class RisuSaveEncoder {
                 fileExists = await exists(fileName, { baseDir: BaseDirectory.AppData });
             }
             else{
-                const stored = await forageStorage.keys();
+                const stored = await forageStorage.keys(fileName);
                 if(stored.includes(fileName)){
                     fileExists = true;
                 }
