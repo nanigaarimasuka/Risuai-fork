@@ -7,7 +7,10 @@ export type CachedSaveBlock = {
     compression: boolean
 }
 
-type CacheStorage = { setItem: (key: string, value: CachedSaveBlock) => Promise<unknown> }
+type CacheStorage = {
+    setItem: (key: string, value: CachedSaveBlock) => Promise<unknown>
+    removeItem: (key: string) => Promise<unknown>
+}
 
 /** How long changed blocks wait for later versions of themselves. */
 const WRITE_DELAY = 30_000
@@ -37,6 +40,12 @@ export class SaveBlockCache {
     put(block: CachedSaveBlock) {
         this.waiting.set(block.name, block)
         this.timer ??= setTimeout(() => void this.flush(), WRITE_DELAY)
+    }
+
+    /** Forgets a block that is gone from the save, written already or still waiting. */
+    async remove(name: string) {
+        this.waiting.delete(name)
+        await this.storage.removeItem(saveBlockCacheKey(name))
     }
 
     async flush() {

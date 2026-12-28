@@ -17,6 +17,9 @@ describe("SaveBlockCache", () => {
                 }
                 written.push([key, value.bytes[0]])
             },
+            removeItem: async (key) => {
+                written = written.filter(([name]) => name !== key)
+            },
         })
     })
     afterEach(async () => {
@@ -56,5 +59,15 @@ describe("SaveBlockCache", () => {
         await vi.advanceTimersByTimeAsync(0)
         expect(written).toEqual([["risuSaveBlock_a", 1]])
         state.mockRestore()
+    })
+
+    it("forgets a removed block, written or waiting", async () => {
+        cache.put(block("a", 1))
+        await cache.flush()
+        cache.put(block("a", 2))
+        cache.put(block("b", 3))
+        await cache.remove("a")
+        await cache.flush()
+        expect(written).toEqual([["risuSaveBlock_b", 3]])
     })
 })

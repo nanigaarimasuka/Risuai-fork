@@ -6,6 +6,7 @@ import { forageStorage } from "../globalApi.svelte";
 import { isNodeServer, isTauri } from "src/ts/platform"
 import type { SaveKVData, SaveKVSource } from "./saveKV"
 import type { SaveLayout } from "./savePatch"
+import { readState } from "./stateReader.svelte"
 import { SaveBlockCache, saveBlockCacheKey, type CachedSaveBlock } from "./saveBlockCache"
 import {
     writeFile,
@@ -244,43 +245,46 @@ export class RisuSaveEncoder {
         let obj:Record<any,any> = {}
         let keys = Object.keys(data)
         for(const key of keys){
-            if(key !== 'characters' && key !== 'botPresets' && key !== 'modules'){
+            if(
+                key !== 'characters' && key !== 'botPresets' && key !== 'modules' &&
+                key !== 'loadouts' && key !== 'plugins' && key !== 'pluginCustomStorage'
+            ){
                 obj[key] = data[key]
             }
         }
         this.blocks['root'] = await this.encodeBlock({
             compression,
-            data: JSON.stringify(obj),
+            data: JSON.stringify(readState(obj)),
             type: RisuSaveType.ROOT,
             name: 'root'
         });
         this.blocks['preset'] = await this.encodeBlock({
             compression,
-            data: JSON.stringify(data.botPresets),
+            data: JSON.stringify(readState(data.botPresets)),
             type: RisuSaveType.BOTPRESET,
             name: 'preset'
         });
         this.blocks['modules'] = await this.encodeBlock({
             compression,
-            data: JSON.stringify(data.modules),
+            data: JSON.stringify(readState(data.modules)),
             type: RisuSaveType.MODULES,
             name: 'modules'
         });
         this.blocks['loadouts'] = await this.encodeBlock({
             compression,
-            data: JSON.stringify(data.loadouts),
+            data: JSON.stringify(readState(data.loadouts)),
             type: RisuSaveType.LOADOUTS,
             name: 'loadouts'
         });
         this.blocks['plugins'] = await this.encodeBlock({
             compression,
-            data: JSON.stringify(data.plugins),
+            data: JSON.stringify(readState(data.plugins)),
             type: RisuSaveType.PLUGINS,
             name: 'plugins'
         });
         this.blocks['pluginStorage'] = await this.encodeBlock({
             compression,
-            data: JSON.stringify(data.pluginCustomStorage),
+            data: JSON.stringify(readState(data.pluginCustomStorage)),
             type: RisuSaveType.PLUGIN_STORAGE,
             name: 'pluginStorage'
         });
@@ -358,7 +362,7 @@ export class RisuSaveEncoder {
         if(toSave.botPreset){
             this.blocks['preset'] = await this.encodeBlock({
                 compression: this.compression,
-                data: JSON.stringify(data.botPresets),
+                data: JSON.stringify(readState(data.botPresets)),
                 type: RisuSaveType.BOTPRESET,
                 name: 'preset'
             });
@@ -366,7 +370,7 @@ export class RisuSaveEncoder {
         if(toSave.modules){
             this.blocks['modules'] = await this.encodeBlock({
                 compression: this.compression,
-                data: JSON.stringify(data.modules),
+                data: JSON.stringify(readState(data.modules)),
                 type: RisuSaveType.MODULES,
                 name: 'modules'
             });
@@ -375,7 +379,7 @@ export class RisuSaveEncoder {
         if(toSave.loadouts){
             this.blocks['loadouts'] = await this.encodeBlock({
                 compression: this.compression,
-                data: JSON.stringify(data.loadouts),
+                data: JSON.stringify(readState(data.loadouts)),
                 type: RisuSaveType.LOADOUTS,
                 name: 'loadouts'
             });
@@ -384,7 +388,7 @@ export class RisuSaveEncoder {
         if(toSave.pluginCustomStorage){
             this.blocks['pluginStorage'] = await this.encodeBlock({
                 compression: this.compression,
-                data: JSON.stringify(data.pluginCustomStorage),
+                data: JSON.stringify(readState(data.pluginCustomStorage)),
                 type: RisuSaveType.PLUGIN_STORAGE,
                 name: 'pluginStorage'
             });
@@ -393,7 +397,7 @@ export class RisuSaveEncoder {
         if(toSave.plugins){
             this.blocks['plugins'] = await this.encodeBlock({
                 compression: this.compression,
-                data: JSON.stringify(data.plugins),
+                data: JSON.stringify(readState(data.plugins)),
                 type: RisuSaveType.PLUGINS,
                 name: 'plugins'
             });
@@ -406,7 +410,7 @@ export class RisuSaveEncoder {
         obj["__directory"] = Object.keys(this.blocks).filter(key => key !== 'root');
         this.blocks['root'] = await this.encodeBlock({
             compression: this.compression,
-            data: JSON.stringify(obj),
+            data: JSON.stringify(readState(obj)),
             type: RisuSaveType.ROOT,
             name: 'root'
         });
@@ -528,7 +532,7 @@ export class RisuSaveEncoder {
         for(const key of Object.keys(character)){
             obj[key] = key === 'chats' ? { [SPLIT_CHATS_KEY]: 1, ids: chatIds } : (character as Record<string, any>)[key];
         }
-        return JSON.stringify(obj);
+        return JSON.stringify(readState(obj));
     }
 
     /**
@@ -540,7 +544,7 @@ export class RisuSaveEncoder {
         if(!plan){
             const block = await this.encodeBlock({
                 compression: this.compression,
-                data: JSON.stringify(character),
+                data: JSON.stringify(readState(character)),
                 type: RisuSaveType.CHARACTER_WITH_CHAT,
                 name: character.chaId,
                 skipRemoteSaving
@@ -572,7 +576,7 @@ export class RisuSaveEncoder {
             };
             encodedChats.push([name, await this.encodeBlock({
                 compression: this.compression,
-                data: JSON.stringify(payload),
+                data: JSON.stringify(readState(payload)),
                 type: RisuSaveType.CHAT,
                 name
             }, {
@@ -642,7 +646,7 @@ export class RisuSaveEncoder {
                 continue;
             }
             try {
-                await risuSaveCacheForage.removeItem(`risuSaveBlock_${name}`);
+                await saveBlockCache.remove(name);
                 this.staleChatCache.delete(name);
             } catch (error) {
                 console.error(`Error removing cached chat block ${name}:`, error);
@@ -787,7 +791,8 @@ export class RisuSaveDecoder {
         name: string;
         type: RisuSaveType;
         compression: boolean;
-        content: string;
+        /** Bytes until the block's turn comes, so that the texts of all blocks are not in memory together. */
+        content: string | Uint8Array;
     }[] = []
     async decode(data: Uint8Array): Promise<DecodedRisuSave> {
         console.log('Decoding RisuSave data');
@@ -825,7 +830,7 @@ export class RisuSaveDecoder {
                     name,
                     type,
                     compression,
-                    content: new TextDecoder().decode(blockData)
+                    content: blockData
                 })   
             } catch (error) {
                 continue
@@ -839,10 +844,13 @@ export class RisuSaveDecoder {
         const chatRecords: ChatBlockPayload[] = []
         for(let i = 0; i < this.blocks.length; i++){
             const key = i;
+            const stored = this.blocks[key].content
+            const content = typeof stored === 'string' ? stored : new TextDecoder().decode(stored)
+            this.blocks[key].content = ''
             try {
                 switch(this.blocks[key].type){
                     case RisuSaveType.ROOT:{
-                        const rootData = JSON.parse(this.blocks[key].content);
+                        const rootData = JSON.parse(content);
                         for(const rootKey in rootData){
                             if(!db[rootKey] && !rootKey.startsWith('__')){
                                 db[rootKey] = rootData[rootKey];
@@ -877,7 +885,7 @@ export class RisuSaveDecoder {
                     case RisuSaveType.CHARACTER_WITH_CHAT:
                     case RisuSaveType.CHARACTER_WITHOUT_CHAT:{
                         db.characters ??= [];
-                        const character = JSON.parse(this.blocks[key].content);
+                        const character = JSON.parse(content);
                         //a CHARACTER_WITHOUT_CHAT block with a chats array is a legacy full character
                         const chatIds = this.blocks[key].type === RisuSaveType.CHARACTER_WITHOUT_CHAT ? getSplitChatIds(character) : null;
                         if(chatIds){
@@ -889,7 +897,7 @@ export class RisuSaveDecoder {
                         break
                     }
                     case RisuSaveType.CHAT:{
-                        const payload:ChatBlockPayload = JSON.parse(this.blocks[key].content);
+                        const payload:ChatBlockPayload = JSON.parse(content);
                         if(
                             !payload || typeof payload.chaId !== 'string' || typeof payload.chatId !== 'string' ||
                             !payload.chat || typeof payload.chat !== 'object' || Array.isArray(payload.chat)
@@ -901,11 +909,11 @@ export class RisuSaveDecoder {
                         break;
                     }
                     case RisuSaveType.BOTPRESET:{
-                        db.botPresets = JSON.parse(this.blocks[key].content);
+                        db.botPresets = JSON.parse(content);
                         break;
                     }
                     case RisuSaveType.MODULES:{
-                        db.modules = JSON.parse(this.blocks[key].content);
+                        db.modules = JSON.parse(content);
                         break;
                     }
                     case RisuSaveType.CONFIG:{
@@ -913,21 +921,21 @@ export class RisuSaveDecoder {
                         break;
                     }
                     case RisuSaveType.PLUGINS:{
-                        db.plugins = JSON.parse(this.blocks[key].content);
+                        db.plugins = JSON.parse(content);
                         break;
                     }
                     case RisuSaveType.LOADOUTS:{
-                        db.loadouts = JSON.parse(this.blocks[key].content);
+                        db.loadouts = JSON.parse(content);
                         break;
                     }
                     case RisuSaveType.PLUGIN_STORAGE:{
-                        db.pluginCustomStorage = JSON.parse(this.blocks[key].content);
+                        db.pluginCustomStorage = JSON.parse(content);
                         break;
                     }
                     case RisuSaveType.KV:{
                         const name = this.blocks[key].name;
                         if(name.startsWith(KV_BLOCK_PREFIX)){
-                            kv[name.slice(KV_BLOCK_PREFIX.length)] = JSON.parse(this.blocks[key].content);
+                            kv[name.slice(KV_BLOCK_PREFIX.length)] = JSON.parse(content);
                         }
                         break;
                     }
@@ -936,7 +944,7 @@ export class RisuSaveDecoder {
                             v:number
                             type:RisuSaveType
                             name:string
-                        } = JSON.parse(this.blocks[key].content);
+                        } = JSON.parse(content);
                         const fileName = `remotes/${remoteInfo.name}.local.bin`
                         let remoteData:Uint8Array|null = null
                         if(isTauri){
@@ -974,7 +982,7 @@ export class RisuSaveDecoder {
                         const componentData:{
                             data:any
                             key:string
-                        } = JSON.parse(this.blocks[key].content);
+                        } = JSON.parse(content);
                         db[componentData.key] = componentData.data;
                         break;
                     }
