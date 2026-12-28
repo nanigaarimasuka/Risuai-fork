@@ -1031,6 +1031,11 @@ async function requestClaudeHTTP(replacerURL:string, headers:{[key:string]:strin
                         }
                         i--;
                         text = prevText
+                        // Drop the lines already read, so a long answer is not split again each time.
+                        if(i > 0 && parserData !== ''){
+                            parserData = parts.slice(i).join('\n')
+                            i = 0
+                        }
 
                         controller.enqueue({
                             "0": text
