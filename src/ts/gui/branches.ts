@@ -6,21 +6,20 @@ type ChatBranch = {
     chatId: number,
 }
 
-function search(left: string[], branch: ChatBranch, chatId:number){
-    if(left.length === 0){
-        return
+/** Adds the messages of one chat to the tree, sharing the start it has in common with other chats. */
+function addChat(messages: string[], branch: ChatBranch, chatId:number){
+    for(const message of messages){
+        let child = branch.children.get(message)
+        if(!child){
+            child = {
+                children: new Map(),
+                maxChildren: 0,
+                chatId: chatId,
+            }
+            branch.children.set(message, child)
+        }
+        branch = child
     }
-
-    const current = left[0]
-    if(!branch.children.has(current)){
-        branch.children.set(current, {
-            children: new Map(),
-            maxChildren: 0,
-            chatId: chatId,
-        })
-    }
-
-    search(left.slice(1), branch.children.get(current)!, chatId)
 }
 
 function getMaxChildren(branch: ChatBranch){
@@ -46,8 +45,9 @@ type RenderedBranch = {
     chatId: number,
 }
 
-function renderBranch(branch: ChatBranch, x: number, y: number, connectX = -1, connectY = -1): RenderedBranch[]{
-    const rendered: RenderedBranch[] = []
+// Every level writes to the same list: a list per level would be copied once
+// for each message above it.
+function renderBranch(branch: ChatBranch, x: number, y: number, connectX = -1, connectY = -1, rendered: RenderedBranch[] = []): RenderedBranch[]{
     for(const [key, child] of branch.children){
         rendered.push({
             x,
@@ -58,8 +58,7 @@ function renderBranch(branch: ChatBranch, x: number, y: number, connectX = -1, c
             multiChild: branch.children.size > 1,
             chatId: child.chatId,
         })
-        const childRendered = renderBranch(child, x, y + 1, x, y)
-        rendered.push(...childRendered)
+        renderBranch(child, x, y + 1, x, y, rendered)
         x += child.maxChildren
     }
     return rendered
@@ -84,7 +83,7 @@ export function getChatBranches(){
             chatList.push(simpleHasher(message.data))
         }
 
-        search(chatList, mainBranch, i++)
+        addChat(chatList, mainBranch, i++)
     }
 
     getMaxChildren(mainBranch)

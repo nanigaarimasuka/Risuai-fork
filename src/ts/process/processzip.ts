@@ -78,6 +78,7 @@ export class CharXWriter{
         const imgElement = document.createElement('img')
         imgElement.src = imgURL
         await imgElement.decode()
+        URL.revokeObjectURL(imgURL)
         canvas.width = imgElement.width
         canvas.height = imgElement.height
         ctx.drawImage(imgElement, 0, 0)

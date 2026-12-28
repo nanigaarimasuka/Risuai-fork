@@ -17,10 +17,14 @@
 
         const chat = chara.chats[chara.chatPage];
         const allMessages = chat.message;
+        const bookmarkIds = new Set(chat.bookmarks ?? []);
         const map = new Map();
         
+        // Copy the bookmarked messages only, not the whole chat.
         allMessages.forEach((m, index) => {
-            map.set(m.chatId, { ...m, originalIndex: index, saying: m.saying ?? '' });
+            if (bookmarkIds.has(m.chatId)) {
+                map.set(m.chatId, { ...m, originalIndex: index, saying: m.saying ?? '' });
+            }
         });
 
         return map;
