@@ -65,6 +65,14 @@ async function runPostprocessorPipeline(
     return { audio: currentAudio, mimeType: currentMime, skip: false };
 }
 
+/** Lets go of the decoded sound and the audio device when playing ends or is stopped. */
+function closeWhenPlayed(node: AudioBufferSourceNode, audioContext: AudioContext) {
+    node.onended = () => {
+        node.disconnect();
+        audioContext.close().catch(() => {});
+    };
+}
+
 async function playAudio(audio: ArrayBuffer, mimeType: string, ctx: { ttsMode: string; characterId: string }): Promise<void> {
     const processed = await runPostprocessorPipeline(audio, mimeType, ctx);
     if (processed.skip) return;
@@ -74,6 +82,7 @@ async function playAudio(audio: ArrayBuffer, mimeType: string, ctx: { ttsMode: s
     sourceNode = audioContext.createBufferSource();
     sourceNode.buffer = decoded;
     sourceNode.connect(audioContext.destination);
+    closeWhenPlayed(sourceNode, audioContext);
     sourceNode.start();
 }
 
@@ -367,6 +376,7 @@ export async function sayTTS(character:character,text:string) {
                             gainNode.gain.value = volume;
                             sourceNode.connect(gainNode);
                             gainNode.connect(audioContext.destination);
+                            closeWhenPlayed(sourceNode, audioContext);
                             sourceNode.start();
                         }
                     } else {

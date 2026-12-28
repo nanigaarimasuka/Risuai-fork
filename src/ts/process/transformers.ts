@@ -143,6 +143,7 @@ export const runVITS = async (text: string, modelData: string | OnnxModelFiles =
         const sourceNode = audioContext.createBufferSource();
         sourceNode.buffer = decodedData;
         sourceNode.connect(audioContext.destination);
+        sourceNode.onended = () => audioContext.close();
         sourceNode.start();
     });
 }
