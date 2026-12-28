@@ -909,7 +909,7 @@ export async function sendChat(chatProcessIndex = -1,arg:{
         currentTokens += await tokenizer.tokenizeChat(chat)
     }
     
-    console.log('Prepared messages for token calculation:', ms)
+    console.log('Prepared messages for token calculation:', ms.length)
 
     const triggerResult = await runTrigger(currentChar, 'start', {chat: currentChat})
     if(triggerResult){
@@ -1697,7 +1697,6 @@ export async function sendChat(chatProcessIndex = -1,arg:{
         rememberToolUsage: DBState.db.rememberToolUsage,
     }, 'model', abortSignal)
 
-    console.log(req)
     if(req.model){
         generationInfo.model = getGenerationModelString(req.model)
         console.log(generationInfo.model, req.model)

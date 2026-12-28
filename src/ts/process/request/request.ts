@@ -1336,7 +1336,6 @@ async function requestCohere(arg:RequestDataArgumentExtended):Promise<requestDat
     }
 
     body = applyAdditionalParameters(body, headers, getAdditionalParameters(arg.aiModel, arg.additionalParameters))
-    console.log(body)
 
     if(arg.previewBody){
         return {
