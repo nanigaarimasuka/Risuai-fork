@@ -1085,6 +1085,9 @@ const makeRisuaiAPIV3 = (iframe:HTMLIFrameElement,plugin:RisuPlugin) => {
             }
             return chatChanges(chat, known, (value) => $state.snapshot(value));
         },
+        // Whether a reply is being generated. A cancelled reply calls neither
+        // afterRequest nor the output listener, so only this shows it ended.
+        isResponseGenerating: () => get(doingChat),
         // The ids that tell which chat is open, without copying its messages.
         getChatIdentityFromIndex: (characterIndex:number, chatIndex:number) => {
             const db = DBState.db

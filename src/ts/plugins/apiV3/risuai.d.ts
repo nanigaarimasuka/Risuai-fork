@@ -1434,6 +1434,15 @@ interface RisuaiPluginAPI {
     getChatIdentityFromIndex(characterIndex: number, chatIndex: number): Promise<{ chatId: string; characterId: string } | null>;
 
     /**
+     * Tells whether a reply is being generated, in any chat.
+     *
+     * A reply the user cancels calls neither the afterRequest replacer nor the
+     * output listener, so a plugin that waits for them asks this instead.
+     * @returns true while a reply is being generated
+     */
+    isResponseGenerating(): Promise<boolean>;
+
+    /**
      * Gets what changed in a chat since a copy the plugin keeps, so a long chat
      * is not copied whole on every read.
      *
