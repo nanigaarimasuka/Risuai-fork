@@ -31,6 +31,7 @@ vi.mock('sortablejs/modular/sortable.core.esm.js', () => ({
 vi.mock('../../Others/Help.svelte', () => ({ default: () => {} }))
 vi.mock('../../UI/GUI/TextAreaInput.svelte', () => ({ default: () => {} }))
 vi.mock('@lucide/svelte', () => ({
+    ArrowRightLeftIcon: () => {},
     XIcon: () => {},
     LinkIcon: () => {},
     SunIcon: () => {},
@@ -122,7 +123,7 @@ vi.mock('src/ts/gui/guisize', () => ({}))
 vi.mock('src/ts/characters', () => ({}))
 vi.mock('src/ts/hotkey', () => ({}))
 vi.mock('src/ts/process/coldstorage.svelte', () => ({}))
-vi.mock('src/ts/storage/nodeStorage', () => ({}))
+vi.mock('src/ts/storage/nodeStorage', () => ({ NodeStorage: class {} }))
 vi.mock('src/ts/storage/accountStorage', () => ({}))
 vi.mock('src/ts/storage/opfsStorage', () => ({ OpfsStorage: class {} }))
 vi.mock('src/ts/process/modules', () => ({ moduleUpdate: () => {} }))

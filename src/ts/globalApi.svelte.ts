@@ -27,7 +27,7 @@ import { defaultJailbreak, defaultMainPrompt, oldJailbreak, oldMainPrompt } from
 import { loadRisuAccountData } from "./drive/accounter";
 import { decodeRisuSave, RisuSaveEncoder, type toSaveType } from "./storage/risuSave";
 import { saveKV } from "./storage/saveKV";
-import { registerSaveChangeTracking } from "./storage/saveChangeTracking.svelte";
+import { watchDatabase } from "./storage/changeWatch.svelte";
 import { AutoStorage } from "./storage/autoStorage";
 import { updateAnimationSpeed } from "./gui/animation";
 import { updateColorScheme, updateTextThemeAndCSS } from "./gui/colorscheme";
@@ -446,46 +446,50 @@ export async function saveDb() {
             }, debounceTime);
         }
 
-        $effect(() => {
-            DBState.db.botPresetsId
-            // The whole list, as for modules and plugins: a preset whose prompt
-            // or name changes is saved too, not only an added or removed one.
-            $state.snapshot(DBState.db.botPresets)
-            changeTracker.botPreset = true
-            saveTimeoutExecute()
-        })
-        $effect(() => {
-            $state.snapshot(DBState.db.modules)
-            changeTracker.modules = true
-            saveTimeoutExecute()
-        })
-        $effect(() => {
-            $state.snapshot(DBState.db.loadouts)
-            changeTracker.loadouts = true
-            saveTimeoutExecute()
-        })
-        $effect(() => {
-            $state.snapshot(DBState.db.plugins)
-            changeTracker.plugins = true
-            saveTimeoutExecute()
-        })
-        $effect(() => {
-            $state.snapshot(DBState.db.pluginCustomStorage)
-            changeTracker.pluginCustomStorage = true
-            saveTimeoutExecute()
-        })
+        function markChanged(chaId: string, chatId: string | undefined) {
+            if (!changeTracker.character.includes(chaId)) {
+                changeTracker.character.unshift(chaId)
+            }
+            if (chatId && !changeTracker.chat.some((v) => v[0] === chaId && v[1] === chatId)) {
+                changeTracker.chat.unshift([chaId, chatId])
+            }
+        }
 
-        registerSaveChangeTracking({
-            tracker: changeTracker,
-            getDb: () => DBState.db,
-            getSelectedIndex: () => selIdState,
-            onChange: saveTimeoutExecute
+        watchDatabase(() => DBState.db, () => selIdState, {
+            list(key) {
+                // The botPresets list is whole, as modules and plugins are: a
+                // preset whose prompt or name changes is saved too, not only
+                // an added or removed one.
+                if (key === 'botPresets') {
+                    changeTracker.botPreset = true
+                }
+                else {
+                    changeTracker[key] = true
+                }
+                saveTimeoutExecute()
+            },
+            settings: saveTimeoutExecute,
+            character(index) {
+                const character = DBState.db.characters[index]
+                if (character) {
+                    // A character without any named chat has all of them encoded.
+                    markChanged(character.chaId, character.chats?.[character.chatPage]?.id)
+                }
+                saveTimeoutExecute()
+            },
+            chat(index, chatIndex) {
+                const character = DBState.db.characters[index]
+                if (character) {
+                    markChanged(character.chaId, character.chats?.[chatIndex]?.id)
+                }
+                saveTimeoutExecute()
+            },
         })
     })
 
     let savetrys = 0
     let pausedForSionywLogin = false
-    let lastDbData = new Uint8Array(0)
+    let lastSavedCharacter: string | null = null
     await sleep(1000)
     while (true) {
         if (pausedForSionywLogin) {
@@ -523,10 +527,11 @@ export async function saveDb() {
                 requiresFullEncoderReload.state = false
             }
 
+            // The tracker names each change itself, so a character that did
+            // not change since the last save is not encoded again.
             toSave = safeStructuredClone(changeTracker)
-            // the current character and the current chat stay dirty, so they are always re-encoded
-            changeTracker.character = changeTracker.character.length === 0 ? [] : [changeTracker.character[0]]
-            changeTracker.chat = changeTracker.chat.length === 0 ? [] : [changeTracker.chat[0]]
+            changeTracker.character = []
+            changeTracker.chat = []
             changeTracker.allChats = []
             changeTracker.botPreset = false
             changeTracker.modules = false
@@ -550,6 +555,13 @@ export async function saveDb() {
                 await sleep(1000)
                 continue
             }
+
+            // The encoder drops the block of a named character that is gone.
+            const lastCharacter = toSave.character[0] ?? lastSavedCharacter
+            if (lastCharacter && !toSave.character.includes(lastCharacter) && !db.characters.some((c) => c.chaId === lastCharacter)) {
+                toSave.character.push(lastCharacter)
+            }
+            lastSavedCharacter = lastCharacter
 
             kvDirty = saveKV.takeDirty()
             toSave.kv = kvDirty
@@ -585,7 +597,7 @@ export async function saveDb() {
             }
             else {
 
-                await forageStorage.setItem('database/database.bin', dbData)
+                await forageStorage.setSave('database/database.bin', dbData, encoder.layout())
                 if (!forageStorage.isAccount) {
                     // The node server copies the file it just stored instead of
                     // receiving the same database again.
@@ -2029,7 +2041,6 @@ export async function fetchNative(url: string, arg: {
 }): Promise<Response> {
 
     const useInterceptor = !!arg.interceptor
-    console.log(arg.body, 'body')
     if (arg.body === undefined && (arg.method === 'POST' || arg.method === 'PUT')) {
         throw new Error('Body is required for POST and PUT requests')
     }

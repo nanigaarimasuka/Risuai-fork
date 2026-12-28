@@ -8,6 +8,7 @@ import { getDatabase, type Database } from "./database.svelte"
 import { AccountStorage } from "./accountStorage"
 import { decodeRisuSave, encodeRisuSave } from "./risuSave";
 import { saveKV } from "./saveKV";
+import { SavePatcher, type SaveLayout } from "./savePatch";
 import { language } from "src/lang"
 import { isSionywActive } from "../sionyw"
 
@@ -28,6 +29,22 @@ export class AutoStorage{
         await this.Init()
         return await this.realStorage.getItem(key)
 
+    }
+    private savePatchers = new Map<string, SavePatcher>()
+    // Stores the database. The node server is sent only what changed since
+    // the last save where it can be; other storages get the whole save.
+    async setSave(key:string, value:Uint8Array, layout:SaveLayout):Promise<void> {
+        await this.Init()
+        if(!(this.realStorage instanceof NodeStorage)){
+            await this.setItem(key, value)
+            return
+        }
+        let patcher = this.savePatchers.get(key)
+        if(!patcher){
+            patcher = new SavePatcher(this.realStorage, key)
+            this.savePatchers.set(key, patcher)
+        }
+        await patcher.save(value, layout)
     }
     // Copies a stored file where the storage can do it without the data
     // passing through here (the node server); false where it cannot.

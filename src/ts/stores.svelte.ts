@@ -68,7 +68,6 @@ export const selIdState = $state({
 
 
 CustomCSSStore.subscribe((css) => {
-    console.log(css)
     const q = document.querySelector('#customcss')
     if(q){
         q.innerHTML = css
@@ -197,7 +196,13 @@ $effect.root(() => {
         }
     })
     $effect(() => {
-        $state.snapshot(DBState.db.modules)
+        // What moduleUpdate uses of each module; their lorebooks and scripts
+        // are left out, they can be megabytes.
+        for (const module of DBState.db.modules ?? []) {
+            module?.id
+            module?.hideIcon
+            module?.backgroundEmbedding
+        }
         DBState?.db?.enabledModules
         DBState?.db?.enabledModules?.length
         DBState?.db?.characters?.[selIdState.selId]?.chats?.[DBState?.db?.characters?.[selIdState.selId]?.chatPage]?.modules?.length

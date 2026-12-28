@@ -200,6 +200,29 @@ export class NodeStorage{
             throw new Error(`Node storage setItem failed.\n${context}\nServer: ${formatUnknownError(data.error)}`)
         }
     }
+    // Changes a stored file on the server with the bytes that differ (see
+    // savePatch.ts). False when the server's file is not the expected one, or
+    // the server is an older one, so the caller can upload the whole file.
+    async patchItem(key:string, storedHash:string, nextHash:string, patch:Uint8Array):Promise<boolean> {
+        await this.checkAuth()
+        const gzip = shouldGzipSaveBody(key, patch)
+        const da = await fetch('/api/patch', {
+            method: "POST",
+            body: (gzip ? await gzipSaveBody(patch) : patch) as any,
+            headers: {
+                'content-type': 'application/octet-stream',
+                ...(gzip ? { 'content-encoding': 'gzip' } : {}),
+                'file-path': Buffer.from(key, 'utf-8').toString('hex'),
+                'stored-sha256': storedHash,
+                'next-sha256': nextHash,
+                'risu-auth': await this.createAuth()
+            }
+        })
+        if(!da.ok){
+            return false
+        }
+        return (await da.json()).success === true
+    }
     // Copies a stored file on the server, so a backup of the database is not
     // uploaded a second time. False when the server has no copy route (an
     // older server), so the caller can upload instead.

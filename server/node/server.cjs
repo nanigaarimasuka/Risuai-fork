@@ -23,6 +23,7 @@ const fs = require('fs/promises')
 const crypto = require('crypto')
 const rateLimit = require('express-rate-limit');
 const { WebSocketServer } = require('ws');
+const { patchFile } = require('./savePatch.cjs');
 app.use(express.static(path.join(process.cwd(), 'dist'), {index: false}));
 app.use(express.json({ limit: requestBodyLimit }));
 app.use(express.raw({ type: 'application/octet-stream', limit: requestBodyLimit }));
@@ -1372,6 +1373,49 @@ app.post('/api/write', authenticatedRouteLimiter, async (req, res) => {
             code: errorCode,
             message: clientErrorMessage,
         });
+    }
+});
+
+// Changes one stored file with the bytes that differ from the client's new
+// version, so a save of a long chat is not uploaded whole for every message.
+// 409 asks the client for the whole file.
+app.post('/api/patch', authenticatedRouteLimiter, async (req, res, next) => {
+    if(!await checkAuth(req, res)){
+        return;
+    }
+    const filePath = String(req.headers['file-path'] ?? '').trim();
+    const storedHash = req.headers['stored-sha256'];
+    const nextHash = req.headers['next-sha256'];
+    if (!isHex(filePath) || !storedHash || !nextHash || !Buffer.isBuffer(req.body)) {
+        res.status(400).send({
+            error:'Invaild Path'
+        });
+        return;
+    }
+
+    // The file must stay inside the save directory, as in /api/write.
+    const normalizedSavePath = path.resolve(savePath);
+    const storageFilePath = path.resolve(normalizedSavePath, filePath);
+    if (!storageFilePath.startsWith(`${normalizedSavePath}${path.sep}`)) {
+        res.status(400).send({
+            error:'Invaild Path'
+        });
+        return;
+    }
+
+    try {
+        if (await patchFile(storageFilePath, storedHash, nextHash, req.body)) {
+            res.send({
+                success: true
+            });
+        }
+        else {
+            res.status(409).send({
+                error: 'The stored file is not the one to change'
+            });
+        }
+    } catch (error) {
+        next(error);
     }
 });
 

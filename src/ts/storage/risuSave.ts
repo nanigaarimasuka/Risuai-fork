@@ -5,6 +5,7 @@ import localforage from "localforage";
 import { forageStorage } from "../globalApi.svelte";
 import { isNodeServer, isTauri } from "src/ts/platform"
 import type { SaveKVData, SaveKVSource } from "./saveKV"
+import type { SaveLayout } from "./savePatch"
 import {
     writeFile,
     BaseDirectory,
@@ -416,6 +417,14 @@ export class RisuSaveEncoder {
         return arrayBuf;
     }
 
+    /** The blocks as encode() puts them in the file. */
+    layout(): SaveLayout {
+        return {
+            headerBytes: magicRisuSaveHeader.length,
+            blocks: Object.keys(this.blocks).map((name) => ({ name, bytes: this.blocks[name] })),
+        }
+    }
+
     private async encodeKVBlock(ns: string){
         const name = KV_BLOCK_PREFIX + ns
         const content = this.kv ? this.kv.encodeNamespace(ns) : null
@@ -808,7 +817,8 @@ export class RisuSaveDecoder {
                 continue
             }
         }
-        console.log('blocks',this.blocks)
+        // Counts only: the console keeps what it is given, here the whole save.
+        console.log('blocks', this.blocks.length)
         let directory: string[] = []
         /** characters saved with CHARACTER_WITHOUT_CHAT + CHAT blocks, in block order */
         const splitCharacters: { character: any, chatIds: string[] }[] = []
@@ -976,7 +986,7 @@ export class RisuSaveDecoder {
             db.botPresets = [presetTemplate]
             db.botPresetsId = 0
         }
-        console.log('Decoded RisuSave data', db);
+        console.log('Decoded RisuSave data');
         return { database: db, kv };
     }
 }
