@@ -88,12 +88,32 @@ export const highlighter = (highlightDom:HTMLElement, id:number) => {
     
             highLights.set(id, ranges)
     
-            runHighlight()
+            scheduleHighlight()
         }    
     } catch (error) {
         
     }
 }
+
+let highlightScheduled = false
+
+/**
+ * Draws the highlights once for all the editors that changed together. A page
+ * of many editors would otherwise redraw every editor's highlights for each
+ * one that opens or closes.
+ */
+const scheduleHighlight = () => {
+    if(highlightScheduled || typeof CSS === 'undefined' || !CSS.highlights){
+        return
+    }
+    highlightScheduled = true
+    queueMicrotask(() => {
+        highlightScheduled = false
+        runHighlight()
+    })
+}
+
+let drawnTypes = new Set<string>()
 
 const runHighlight = () => {
     const formatedRanges:{[key:string]:Range[]} = {}
@@ -112,6 +132,14 @@ const runHighlight = () => {
         CSS.highlights.set(key, highlight);
     }
 
+    // A kind that is no longer used would keep the closed editor's elements.
+    for(const key of drawnTypes){
+        if(!formatedRanges[key]){
+            CSS.highlights.delete(key)
+        }
+    }
+    drawnTypes = new Set(Object.keys(formatedRanges))
+
 }
 
 let highlightIds = 0
@@ -121,7 +149,9 @@ export const getNewHighlightId = () => {
 }
 
 export const removeHighlight = (id:number) => {
-    highLights.delete(id)
+    if(highLights.delete(id)){
+        scheduleHighlight()
+    }
 }
 
 const normalCBS = [

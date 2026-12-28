@@ -281,12 +281,18 @@
         autocompleteContents = []
     }
 
+    // Editors without highlighting share the id 0, so they must not touch the
+    // highlights: one of them could belong to the first highlighted editor.
     onMount(() => {
-        highlighter(highlightDom, highlightId)
+        if(highlight){
+            highlighter(highlightDom, highlightId)
+        }
     })
 
     onDestroy(() => {
-        removeHighlight(highlightId)
+        if(highlight){
+            removeHighlight(highlightId)
+        }
     })
 
     const highlightChange = async (value:string, highlightId:number) => {
@@ -349,7 +355,9 @@
         optiValue = value
     });
     $effect.pre(() => {
-        highlightChange(value, highlightId)
+        if(highlight){
+            highlightChange(value, highlightId)
+        }
     });
 
 </script>

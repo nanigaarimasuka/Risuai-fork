@@ -1,9 +1,8 @@
 <script lang="ts">
     import { language } from "../../lang";
-    import { tokenizeAccurate } from "../../ts/tokenizer";
+    import { countEditedTokens } from "src/ts/gui/tokenCount";
     import { getCurrentCharacter, saveImage as saveAsset, type character, type groupChat } from "../../ts/storage/database.svelte";
     import { DBState } from 'src/ts/stores.svelte';
-    import { untrack } from 'svelte';
     import { CharConfigSubMenu, MobileGUI, ShowRealmFrameStore, selectedCharID, hypaV3ModalOpen } from "../../ts/stores.svelte";
     import { PlusIcon, SmileIcon, TrashIcon, UserIcon, ActivityIcon, BookIcon, User, Braces, Volume2Icon, DownloadIcon, HardDriveUploadIcon, Share2Icon, ImageIcon, ImageOffIcon, ArrowUp, ArrowDown } from '@lucide/svelte'
     import Check from "../UI/GUI/CheckInput.svelte";
@@ -47,33 +46,6 @@
         charaNote: 0
     })
 
-    let lasttokens = {
-        desc: '',
-        firstMsg: '',
-        localNote: '',
-        charaNote: ''
-    }
-
-    async function loadTokenize(
-        desc: string | null,
-        firstMsg: string | null,
-        localNote: string
-    ) {
-        if (desc !== null && lasttokens.desc !== desc) {
-            lasttokens.desc = desc
-            tokens.desc = await tokenizeAccurate(desc)
-        }
-        if (firstMsg !== null && lasttokens.firstMsg !== firstMsg) {
-            lasttokens.firstMsg = firstMsg
-            tokens.firstMsg = await tokenizeAccurate(firstMsg)
-        }
-        if (lasttokens.localNote !== localNote) {
-            lasttokens.localNote = localNote
-            tokens.localNote = await tokenizeAccurate(localNote)
-        }
-    }
-
-
     let assetFileExtensions:string[] = $state([])
     let assetFilePath:string[] = $state([])
     let licensed = $state((DBState.db.characters[$selectedCharID].type === 'character') ? (DBState.db.characters[$selectedCharID] as character).license : '')
@@ -82,16 +54,21 @@
         emos = DBState.db.characters[$selectedCharID].emotionImages
     });
 
-    $effect.pre(() => {
-        const chara = DBState.db.characters[$selectedCharID]
-        const desc = chara.type !== 'group' ? (chara as character).desc : null
-        const firstMsg = chara.type !== 'group' ? chara.firstMessage : null
-        const localNote = chara.chats[chara.chatPage].note
-
-        untrack(() => {
-            loadTokenize(desc, firstMsg, localNote)
+    // One effect per text, so that typing in one does not count the others.
+    const countOf = (field: 'desc' | 'firstMsg' | 'localNote', read: () => string | null) => {
+        let counted = false
+        $effect(() => {
+            const text = read()
+            if (text === null) return
+            const isFirst = !counted
+            counted = true
+            return countEditedTokens(text, isFirst, (count) => { tokens[field] = count })
         })
-    });
+    }
+    const editedChar = () => DBState.db.characters[$selectedCharID]
+    countOf('desc', () => editedChar().type !== 'group' ? (editedChar() as character).desc : null)
+    countOf('firstMsg', () => editedChar().type !== 'group' ? editedChar().firstMessage : null)
+    countOf('localNote', () => editedChar().chats[editedChar().chatPage].note)
 
     $effect.pre(() => {
         if(DBState.db.characters[$selectedCharID].type ==='character' && DBState.db.useAdditionalAssetsPreview){

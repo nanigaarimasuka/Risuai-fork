@@ -9,7 +9,7 @@
     import TextInput from "../../UI/GUI/TextInput.svelte";
     import NumberInput from "../../UI/GUI/NumberInput.svelte";
     import TextAreaInput from "../../UI/GUI/TextAreaInput.svelte";
-    import { tokenizeAccurate } from "src/ts/tokenizer";
+    import { countEditedTokens } from "src/ts/gui/tokenCount";
     import { DBState } from "src/ts/stores.svelte";
     import LoreBookList from "./LoreBookList.svelte";
 
@@ -46,11 +46,14 @@
     
     let open = $derived(isOpen)
 
-    async function getTokens(data:string){
-        tokens = await tokenizeAccurate(data)
-        return tokens
-    }
     let tokens = $state(0)
+    let counted = false
+    $effect(() => {
+        if(!open || value.mode === 'folder') return
+        const isFirst = !counted
+        counted = true
+        return countEditedTokens(value.content, isFirst, (count) => { tokens = count })
+    })
 
     function isLocallyActivated(book: loreBook){
         return book.id ? getCurrentChat()?.localLore.some(e => e.id === book.id) : false
@@ -284,11 +287,7 @@
             {/if}
             <span class="text-textcolor mt-4 mb-2">{language.prompt}</span>
             <TextAreaInput highlight autocomplete="off" bind:value={value.content} />
-            {#await getTokens(value.content)}
-                <span class="text-textcolor2 mt-2 mb-2 text-sm risu-token-count">{tokens} {language.tokens}</span>
-            {:then e}
-                <span class="text-textcolor2 mt-2 mb-2 text-sm risu-token-count">{e} {language.tokens}</span>
-            {/await}
+            <span class="text-textcolor2 mt-2 mb-2 text-sm risu-token-count">{tokens} {language.tokens}</span>
             <div class="flex items-center mt-4">
                 <Check bind:check={value.alwaysActive} name={language.alwaysActive}/>
             </div>
