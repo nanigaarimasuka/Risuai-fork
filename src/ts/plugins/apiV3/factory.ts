@@ -927,8 +927,8 @@ export class SandboxHost {
                     }
                 }
 
-                console.log("Original request:", data);
-                console.log('Original response:', response, transferables);
+                // Not logged: the browser keeps the objects of its last 1,000 console
+                // messages, and these hold whole chats.
                 try {
                     this.iframe.contentWindow?.postMessage(response, '*', transferables);
                 } catch (error) {

@@ -548,7 +548,6 @@ export async function sendChat(chatProcessIndex = -1,arg:{
     const normalActives = lorepmt.actives.filter(v => {
         return v.pos === '' && v.inject === null
     })
-    console.log(normalActives)
 
     for(const lorebook of normalActives){
         unformated.lorebook.push({
@@ -642,7 +641,6 @@ export async function sendChat(chatProcessIndex = -1,arg:{
     currentTokens += 50
     
     const positionParser = (text:string, loc:string) => {
-        console.log(injectionLorePosSet)
         if(injectionLorePosSet.has(loc)){
             const matchings = injectionLorebooks.filter(v => {
                 return v.inject.location === loc
@@ -676,7 +674,6 @@ export async function sendChat(chatProcessIndex = -1,arg:{
     } as const
 
     function applyPromptBlockRole(chats:OpenAIChat[], role?: 'user'|'bot'|'system'){
-        console.log("Applying ", chats, role)
         if(!role){
             return
         }
