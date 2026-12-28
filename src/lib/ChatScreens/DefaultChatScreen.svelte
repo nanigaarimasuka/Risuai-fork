@@ -339,26 +339,30 @@
             rerolls.push(safeStructuredClone([DBState.db.characters[$selectedCharID].chats[DBState.db.characters[$selectedCharID].chatPage].message.at(-1)]))
             rerollid = rerolls.length - 1
         }
-        let cha = safeStructuredClone(DBState.db.characters[$selectedCharID].chats[DBState.db.characters[$selectedCharID].chatPage].message)
+        const cha = DBState.db.characters[$selectedCharID].chats[DBState.db.characters[$selectedCharID].chatPage].message
         if(cha.length === 0 ){
             return
         }
+        // The chat can hold thousands of messages, so the reply is cut off its
+        // end instead of putting a shortened copy in place.
+        let kept = cha.length
         openMenu = false
         const saying = cha[cha.length - 1].saying
         let sayingQu = 2
-        while(cha[cha.length - 1].role !== 'user'){
-            if(cha[cha.length - 1].saying === saying){
+        while(cha[kept - 1].role !== 'user'){
+            if(cha[kept - 1].saying === saying){
                 sayingQu -= 1
                 if(sayingQu === 0){
                     break
                 }
             }
-            let msg = cha.pop()
-            if(!msg){
+            kept -= 1
+            if(kept === 0){
+                // Only a reply, no message to answer: leave the chat as it is.
                 return
             }
         }
-        DBState.db.characters[$selectedCharID].chats[DBState.db.characters[$selectedCharID].chatPage].message = cha
+        cha.splice(kept)
         await sendChatMain()
     }
 
