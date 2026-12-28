@@ -37,6 +37,8 @@ interface BasicScriptingEngineState {
 interface LuaScriptingEngineState extends BasicScriptingEngineState {
     editListeners?: Set<string>;
     engine?: LuaEngine;
+    /** Engines of the other scripts of this mode, by their code, oldest first. */
+    otherEngines?: Map<string, { engine: LuaEngine, editListeners?: Set<string> }>;
     type: 'lua';
 }
 
@@ -45,6 +47,33 @@ type ScriptingEngineState = LuaScriptingEngineState;
 let ScriptingEngines = new Map<string, ScriptingEngineState>()
 let luaFactoryPromise: Promise<void> | null = null;
 let pendingEngineCreations = new Map<string, Promise<ScriptingEngineState>>();
+
+const maxOtherLuaEngines = 8
+
+/**
+ * Makes the engine that already ran this code current again, if there is one.
+ *
+ * A chat with several Lua scripts runs them in turn for every message. Building
+ * an engine takes about 25 times as long as running a small script, so the
+ * engine of the previous script is put aside instead of closed.
+ */
+function switchLuaEngine(state: LuaScriptingEngineState, code: string): boolean {
+    const others = state.otherEngines ??= new Map()
+    if (state.engine && state.code !== undefined) {
+        others.set(state.code, { engine: state.engine, editListeners: state.editListeners })
+    }
+    const kept = others.get(code)
+    state.engine = kept?.engine
+    state.editListeners = kept?.editListeners
+    state.code = state.engine ? code : undefined
+    others.delete(code)
+    if (others.size > maxOtherLuaEngines) {
+        const [oldestCode, oldest] = others.entries().next().value
+        others.delete(oldestCode)
+        oldest.engine.global.close()
+    }
+    return state.engine !== undefined
+}
 
 export async function runScripted(code:string, arg:{
     char?:character|groupChat|simpleCharacterArgument,
@@ -78,14 +107,14 @@ export async function runScripted(code:string, arg:{
         ScriptingEngineState.chat = chat
         ScriptingEngineState.setVar = setVar
         ScriptingEngineState.getVar = getVar
-        if (code !== ScriptingEngineState.code) {
+        if (code !== ScriptingEngineState.code
+            && !(ScriptingEngineState.type === 'lua' && switchLuaEngine(ScriptingEngineState, code))) {
             let declareAPI:(name: string, func:Function) => void
 
             if(ScriptingEngineState.type === 'lua'){
                 console.log('Creating new Lua engine for mode:', mode) 
-                ScriptingEngineState.engine?.global.close()
-                ScriptingEngineState.code = code
                 ScriptingEngineState.engine = await luaFactory.createEngine({injectObjects: true, enableProxy: false})
+                ScriptingEngineState.code = code
                 const luaEngine = ScriptingEngineState.engine
                 const editListeners = new Set<string>()
                 ScriptingEngineState.editListeners = editListeners
@@ -1149,6 +1178,7 @@ export async function runScripted(code:string, arg:{
         }
         
         ScriptingSafeIds.delete(accessKey)
+        ScriptingEditDisplayIds.delete(accessKey)
         ScriptingLowLevelIds.delete(accessKey)
         chat = ScriptingEngineState.chat
 
