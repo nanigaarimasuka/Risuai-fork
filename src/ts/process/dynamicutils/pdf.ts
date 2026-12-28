@@ -15,31 +15,39 @@ export async function convertPdfToImages(pdfBuffer: ArrayBuffer, options?: {
         cMapUrl: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.0.379/cmaps/',
         cMapPacked: true
     })
-    const pdf = await loadingTask.promise
-    const images: string[] = []
-    
-    for (let i = 1; i <= pdf.numPages; i++) {
-        const page = await pdf.getPage(i)
-        const viewport = page.getViewport({ scale })
+    try {
+        const pdf = await loadingTask.promise
+        const images: string[] = []
         
-        const canvas = document.createElement('canvas')
-        const context = canvas.getContext('2d')!
-        
-        canvas.height = viewport.height
-        canvas.width = viewport.width
-        
-        const renderContext = {
-            canvasContext: context,
-            viewport: viewport
+        for (let i = 1; i <= pdf.numPages; i++) {
+            const page = await pdf.getPage(i)
+            const viewport = page.getViewport({ scale })
+            
+            const canvas = document.createElement('canvas')
+            const context = canvas.getContext('2d')!
+            
+            canvas.height = viewport.height
+            canvas.width = viewport.width
+            
+            const renderContext = {
+                canvasContext: context,
+                viewport: viewport
+            }
+            
+            await page.render(renderContext).promise
+            
+            const imageData = canvas.toDataURL(`image/${format}`, quality)
+            images.push(imageData)
+            // Frees the page's decoded pictures and fonts before the next page.
+            page.cleanup()
         }
         
-        await page.render(renderContext).promise
-        
-        const imageData = canvas.toDataURL(`image/${format}`, quality)
-        images.push(imageData)
+        return images
+    } finally {
+        // Each document has its own worker, which stays alive with the whole
+        // file in memory until it is destroyed.
+        await loadingTask.destroy()
     }
-    
-    return images
 }
 
 export async function extractPdfText(pdfBuffer: ArrayBuffer): Promise<string[]> {
@@ -48,18 +56,23 @@ export async function extractPdfText(pdfBuffer: ArrayBuffer): Promise<string[]> 
         cMapUrl: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.0.379/cmaps/',
         cMapPacked: true
     })
-    const pdf = await loadingTask.promise
-    const texts: string[] = []
-    
-    for (let i = 1; i <= pdf.numPages; i++) {
-        const page = await pdf.getPage(i)
-        const content = await page.getTextContent()
-        const items = content.items as { str: string }[]
+    try {
+        const pdf = await loadingTask.promise
+        const texts: string[] = []
         
-        for (const item of items) {
-            texts.push(item.str)
+        for (let i = 1; i <= pdf.numPages; i++) {
+            const page = await pdf.getPage(i)
+            const content = await page.getTextContent()
+            const items = content.items as { str: string }[]
+            
+            for (const item of items) {
+                texts.push(item.str)
+            }
         }
+        
+        return texts
+    } finally {
+        // See convertPdfToImages: ends the document's worker.
+        await loadingTask.destroy()
     }
-    
-    return texts
 }
