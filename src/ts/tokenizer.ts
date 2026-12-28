@@ -5,29 +5,51 @@ import type { MultiModal, OpenAIChat } from "./process/index.svelte";
 import { supportsInlayImage } from "./process/files/inlays";
 import { risuChatParser } from "./parser/parser.svelte";
 import { globalFetch } from "./globalApi.svelte";
-import { getModelInfo, LLMTokenizer, type LLMModel } from "./model/modellist";
+import { getModelInfo, LLMTokenizer } from "./model/modellist";
 import { pluginV2 } from "./plugins/plugins.svelte";
 import type { GemmaTokenizer } from "@huggingface/transformers";
 import { LRUMap } from 'mnemonist';
 
-// Every request counts each message of the chat, so the cache must hold a
-// long chat's messages; when it holds fewer, counting from the oldest message
-// evicts each entry before it is used again and nothing is reused.
-const MAX_CACHE_SIZE = 20000;
+// Token lists of short texts such as the bias words of a request.
+const MAX_CACHE_SIZE = 1500;
 
 const encodeCache = new LRUMap<string, number[] | Uint32Array | Int32Array>(MAX_CACHE_SIZE);
 
-function getHash(
-    data: string,
-    aiModel: string,
-    customTokenizer: string,
-    currentPluginProvider: string,
-    googleClaudeTokenizing: boolean,
-    modelInfo: LLMModel,
-    pluginTokenizer: string
-): string {
-    const combined = `${data}::${aiModel}::${customTokenizer}::${currentPluginProvider}::${googleClaudeTokenizing ? '1' : '0'}::${modelInfo.tokenizer}::${pluginTokenizer}`;
-    return combined;
+// Every request counts each message of the chat, so the cache must hold a
+// long chat's messages; when it holds fewer, counting from the oldest message
+// evicts each entry before it is used again and nothing is reused. It holds
+// numbers instead of token lists, and is keyed by the text itself so that no
+// second copy of the text is made.
+const MAX_COUNT_CACHE_SIZE = 20000;
+
+let countCache = new LRUMap<string, number>(MAX_COUNT_CACHE_SIZE);
+let countCacheTokenizer = '';
+
+/** The settings that decide how a text is encoded. */
+function getTokenizerKey(): string {
+    const db = getDatabase();
+    const pluginTokenizer = pluginV2.providerOptions.get(db.currentPluginProvider)?.tokenizer ?? "none";
+    return `${db.aiModel}::${db.customTokenizer}::${db.currentPluginProvider}::${db.googleClaudeTokenizing ? '1' : '0'}::${getModelInfo(db.aiModel).tokenizer}::${pluginTokenizer}`;
+}
+
+async function countTokens(data: string): Promise<number> {
+    if(!getDatabase().useTokenizerCaching){
+        return (await encode(data)).length;
+    }
+    const tokenizerKey = getTokenizerKey();
+    if(countCacheTokenizer !== tokenizerKey){
+        countCacheTokenizer = tokenizerKey;
+        countCache = new LRUMap<string, number>(MAX_COUNT_CACHE_SIZE);
+    }
+    // The settings may change while the text is encoded.
+    const cache = countCache;
+    const cached = cache.get(data);
+    if(cached !== undefined){
+        return cached;
+    }
+    const count = (await encode(data)).length;
+    cache.set(data, count);
+    return count;
 }
 
 
@@ -84,23 +106,6 @@ export async function encode(data:string):Promise<(number[]|Uint32Array|Int32Arr
     const db = getDatabase();
     const modelInfo = getModelInfo(db.aiModel);
     const pluginTokenizer = pluginV2.providerOptions.get(db.currentPluginProvider)?.tokenizer ?? "none";
-
-    let cacheKey = ''
-    if(db.useTokenizerCaching){
-        cacheKey = getHash(
-            data,
-            db.aiModel,
-            db.customTokenizer,
-            db.currentPluginProvider,
-            db.googleClaudeTokenizing,
-            modelInfo,
-            pluginTokenizer
-        );
-        const cachedResult = encodeCache.get(cacheKey);
-        if (cachedResult !== undefined) {
-            return cachedResult;
-        }
-    }
 
     let result: number[] | Uint32Array | Int32Array;
 
@@ -201,9 +206,6 @@ export async function encode(data:string):Promise<(number[]|Uint32Array|Int32Arr
         } else {
             result = await tikJS(data);
         }
-    }
-    if(db.useTokenizerCaching){
-        encodeCache.set(cacheKey, result);
     }
 
     return result;
@@ -407,13 +409,11 @@ async function tokenizeWebTokenizers(text:string, type:tokenizerType) {
 }
 
 export async function tokenizerChar(char:character) {
-    const encoded = await encode(char.name + '\n' + char.firstMessage + '\n' + char.desc)
-    return encoded.length
+    return await countTokens(char.name + '\n' + char.firstMessage + '\n' + char.desc)
 }
 
 export async function tokenize(data:string) {
-    const encoded = await encode(data)
-    return encoded.length
+    return await countTokens(data)
 }
 
 export async function tokenizeAccurate(data:string, consistantChar?:boolean) {
@@ -421,8 +421,7 @@ export async function tokenizeAccurate(data:string, consistantChar?:boolean) {
         tokenizeAccurate: true,
         consistantChar: consistantChar,
     })
-    const encoded = await encode(data)
-    return encoded.length
+    return await countTokens(data)
 }
 
 
@@ -438,9 +437,9 @@ export class ChatTokenizer {
     async tokenizeChat(data:OpenAIChat, args:{
         countThoughts?:boolean,
     } = {}) {
-        let encoded = (await encode(data.content)).length + this.chatAdditionalTokens
+        let encoded = await countTokens(data.content) + this.chatAdditionalTokens
         if(data.name && this.useName ==='name'){
-            encoded += (await encode(data.name)).length + 1
+            encoded += await countTokens(data.name) + 1
         }
         if(data.multimodals && data.multimodals.length > 0){
             for(const multimodal of data.multimodals){
@@ -449,7 +448,7 @@ export class ChatTokenizer {
         }
         if(data.thoughts && data.thoughts.length > 0 && args.countThoughts){
             for(const thought of data.thoughts){
-                encoded += (await encode(thought)).length + 1
+                encoded += await countTokens(thought) + 1
             }
         }
         return encoded
@@ -504,7 +503,15 @@ export class ChatTokenizer {
 }
 
 export async function tokenizeNum(data:string) {
-    const encoded = await encode(data)
+    if(!getDatabase().useTokenizerCaching){
+        return await encode(data)
+    }
+    const cacheKey = `${data}::${getTokenizerKey()}`
+    let encoded = encodeCache.get(cacheKey)
+    if(encoded === undefined){
+        encoded = await encode(data)
+        encodeCache.set(cacheKey, encoded)
+    }
     return encoded
 }
 
