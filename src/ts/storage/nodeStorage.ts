@@ -250,10 +250,13 @@ export class NodeStorage{
     }
     async getItem(key:string):Promise<Buffer> {
         await this.checkAuth()
-        const da = await fetch('/api/read', {
+        const filePath = Buffer.from(key, 'utf-8').toString('hex')
+        // The name in the address lets the browser keep each file, so that an
+        // unchanged one is not sent again.
+        const da = await fetch('/api/read?file=' + filePath, {
             method: "GET",
             headers: {
-                'file-path': Buffer.from(key, 'utf-8').toString('hex'),
+                'file-path': filePath,
                 'risu-auth': await this.createAuth()
             }
         })

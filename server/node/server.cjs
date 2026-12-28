@@ -24,6 +24,7 @@ const crypto = require('crypto')
 const rateLimit = require('express-rate-limit');
 const { WebSocketServer } = require('ws');
 const { patchFile } = require('./savePatch.cjs');
+const { sendSavedFile } = require('./sendSavedFile.cjs');
 app.use(express.static(path.join(process.cwd(), 'dist'), {index: false}));
 app.use(express.json({ limit: requestBodyLimit }));
 app.use(express.raw({ type: 'application/octet-stream', limit: requestBodyLimit }));
@@ -1261,10 +1262,14 @@ app.get('/api/read', authenticatedRouteLimiter, async (req, res, next) => {
             res.send();
         }
         else{
-            res.setHeader('Content-Type','application/octet-stream');
-            res.sendFile(path.join(savePath, filePath));
+            await sendSavedFile(req, res, path.join(savePath, filePath));
         }
     } catch (error) {
+        if(res.headersSent){
+            // The client left halfway; the answer cannot be changed any more.
+            res.destroy();
+            return;
+        }
         next(error);
     }
 });
