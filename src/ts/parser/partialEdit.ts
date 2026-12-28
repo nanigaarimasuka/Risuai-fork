@@ -239,42 +239,6 @@ function fastEditDistance(a: string, b: string, cutoff: number = 30): number {
     return dp[m];
 }
 
-interface BigramProfile {
-    counts: Map<number, number>;
-    total: number;
-}
-
-function buildBigramProfile(s: string): BigramProfile {
-    const counts = new Map<number, number>();
-    const len = s.length;
-
-    for (let i = 0; i < len - 1; i++) {
-        const k = (s.charCodeAt(i) << 16) | s.charCodeAt(i + 1);
-        counts.set(k, (counts.get(k) ?? 0) + 1);
-    }
-
-    return { counts, total: Math.max(0, len - 1) };
-}
-
-// Bigram similarity using Dice coefficient
-function diceFromProfiles(a: BigramProfile, b: BigramProfile): number {
-    if (a.total === 0 || b.total === 0) return 0;
-
-    let small = a, large = b;
-    if (a.counts.size > b.counts.size) {
-        small = b;
-        large = a;
-    }
-
-    let inter = 0;
-    for (const [k, ca] of small.counts) {
-        const cb = large.counts.get(k);
-        if (cb) inter += Math.min(ca, cb);
-    }
-
-    return (2 * inter) / (a.total + b.total);
-}
-
 // Prefix/Suffix matching score
 function prefixSuffixScore(a: string, b: string): number {
     const la = a.length;
@@ -303,16 +267,49 @@ function prefixSuffixScore(a: string, b: string): number {
 const PS_WEIGHT = 0.4;
 const DICE_WEIGHT = 0.6;
 
-function bigramSimilarity(a: string, b: string): number {
-    if (a === b) return 1;
-    if (!a.length || !b.length) return 0;
+/**
+ * Returns a function scoring how alike `needle` and the same-length part of
+ * `haystack` at a given start are: matching ends plus shared character pairs
+ * (Dice coefficient).
+ *
+ * The search scores many overlapping parts, so the pairs of both texts are
+ * numbered once and each part only counts numbers.
+ */
+function createBigramScorer(needle: string, haystack: string): (start: number) => number {
+    const pairAt = (text: string, i: number) => (text.charCodeAt(i) << 16) | text.charCodeAt(i + 1);
+    const pairCount = Math.max(0, needle.length - 1);
 
-    const ps = prefixSuffixScore(a, b);
-    const profileA = buildBigramProfile(a);
-    const profileB = buildBigramProfile(b);
-    const dice = diceFromProfiles(profileA, profileB);
+    // Pair -> its number, and how often the needle has it
+    const pairIds = new Map<number, number>();
+    const needleCounts: number[] = [];
+    for (let i = 0; i < pairCount; i++) {
+        const pair = pairAt(needle, i);
+        const id = pairIds.get(pair) ?? needleCounts.length;
+        pairIds.set(pair, id);
+        needleCounts[id] = (needleCounts[id] ?? 0) + 1;
+    }
 
-    return PS_WEIGHT * ps + DICE_WEIGHT * dice;
+    // The number of every pair in the haystack, -1 when the needle lacks it
+    const haystackIds = new Int32Array(Math.max(0, haystack.length - 1));
+    for (let i = 0; i < haystackIds.length; i++) {
+        haystackIds[i] = pairIds.get(pairAt(haystack, i)) ?? -1;
+    }
+
+    const partCounts = new Uint32Array(needleCounts.length);
+    return (start) => {
+        const part = haystack.slice(start, start + needle.length);
+        if (needle === part) return 1;
+
+        partCounts.fill(0);
+        let shared = 0;
+        for (let i = start; i < start + pairCount; i++) {
+            const id = haystackIds[i];
+            if (id >= 0 && ++partCounts[id] <= needleCounts[id]) shared++;
+        }
+        const dice = pairCount === 0 ? 0 : (2 * shared) / (pairCount + pairCount);
+
+        return PS_WEIGHT * prefixSuffixScore(needle, part) + DICE_WEIGHT * dice;
+    };
 }
 
 
@@ -534,11 +531,11 @@ export function findAllOriginalRangesFromText(
     // Stage 4: Bigram similarity matching
     if (plN.length > FUZZY_MAX || plN.length <= BIGRAM_MAX) {
         const step = Math.max(1, Math.floor(plN.length / 10));
+        const scoreAt = createBigramScorer(plN, mdN);
         const uniqueCandidates = new Map<number, number>();
 
         for (let i = 0; i + plN.length <= mdN.length; i += step) {
-            const seg = mdN.slice(i, i + plN.length);
-            const score = bigramSimilarity(plN, seg);
+            const score = scoreAt(i);
             if (score >= BIGRAM_THRESHOLD) {
                 uniqueCandidates.set(i, score);
                 
@@ -557,8 +554,7 @@ export function findAllOriginalRangesFromText(
                 if (refinedPositions.has(i) || uniqueCandidates.has(i)) continue;
                 refinedPositions.add(i);
                 
-                const seg = mdN.slice(i, i + plN.length);
-                const score = bigramSimilarity(plN, seg);
+                const score = scoreAt(i);
                 if (score >= BIGRAM_THRESHOLD) {
                     const existing = uniqueCandidates.get(i);
                     if (!existing || score > existing) {

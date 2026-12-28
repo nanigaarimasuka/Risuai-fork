@@ -60,13 +60,10 @@ export class SafeLocalPluginStorage {
         await pluginStorage.removeItem(`safe_plugin_${key}`);
     }
     async keys(): Promise<string[]> {
-        const keys: string[] = [];
-        await pluginStorage.iterate((value, key) => {
-            if (key.startsWith('safe_plugin_')) {
-                keys.push(key.substring('safe_plugin_'.length));
-            }
-        });
-        return keys;
+        // Asks for the names only: iterate() would read every stored value too
+        return (await pluginStorage.keys())
+            .filter((key) => key.startsWith('safe_plugin_'))
+            .map((key) => key.substring('safe_plugin_'.length));
     }
     async clear(): Promise<void> {
         const keys = await this.keys();
