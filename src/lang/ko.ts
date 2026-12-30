@@ -639,6 +639,8 @@ export const languageKorean = {
     "loreMoveToCharacter": "캐릭터 로어북으로 이동",
     "loreMoveToChat": "챗 로어북으로 이동",
     "loreTotalTokens": "전체 토큰 수",
+    "loreOrderCutoff": "이 배치 순서 이하는 넣지 않기",
+    "loreOrderCutoffEmpty": "비우면 모두 넣기",
     "loreAllTokens": "캐릭터, 챗, 적용된 모듈 로어북의 전체 토큰 수",
     "loreMoveToCharacterConfirm": "캐릭터 로어북으로 옮길까요? 챗 로어북에서는 지워집니다: ",
     "loreMoveToChatConfirm": "지금 챗의 로어북으로 옮길까요? 캐릭터 로어북에서는 지워집니다: ",

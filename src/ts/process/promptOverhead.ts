@@ -6,6 +6,7 @@ import { risuChatParser } from './scripts'
 import { parseChatML } from '../parser/chatML'
 import { exampleMessage } from './exampleMessages'
 import { getModuleLorebooks } from './modules'
+import { aboveLoreCutoff } from './lorebookCutoff'
 import { findCharacterbyId, getAuthorNoteDefaultText, getPersonaPrompt, getUserName, prebuiltAssetCommand } from '../util'
 import { getCurrentHypaV3Preset } from './memory/hypav3'
 
@@ -170,7 +171,7 @@ async function estimateCharOverhead(chara: character, chat: Chat, isGroup: boole
         ...(chat.localLore ?? []),
         ...getModuleLorebooks(),
     ]
-    for (const lore of allLore) {
+    for (const lore of aboveLoreCutoff(allLore, chara.loreOrderCutoff)) {
         const content = (lore.content ?? '')
             .split('\n')
             .filter((line) => line !== '' && !line.startsWith('@@'))

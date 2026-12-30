@@ -792,6 +792,8 @@ export const languageEnglish = {
     loreMoveToCharacter: "Move to character lorebook",
     loreMoveToChat: "Move to chat lorebook",
     loreTotalTokens: "Total tokens",
+    loreOrderCutoff: "Leave out entries with this insert order or lower",
+    loreOrderCutoffEmpty: "Empty: leave out none",
     loreAllTokens: "Total tokens of the character, chat and enabled module lorebooks",
     loreMoveToCharacterConfirm: "Move to the character lorebook? It is removed from the chat lorebook: ",
     loreMoveToChatConfirm: "Move to this chat's lorebook? It is removed from the character lorebook: ",

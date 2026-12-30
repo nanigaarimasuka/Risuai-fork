@@ -1443,6 +1443,8 @@ export interface character{
     scenario:string
     firstMsgIndex:number
     loreSettings?:loreSettings
+    /** Lorebook entries with this insert order or lower stay out of the prompt. */
+    loreOrderCutoff?:number
     loreExt?:any
     additionalData?: {
         tag?:string[]
@@ -1596,6 +1598,8 @@ export interface groupChat{
     removedQuotes?:boolean
     firstMsgIndex?:number,
     loreSettings?:loreSettings
+    /** Lorebook entries with this insert order or lower stay out of the prompt. */
+    loreOrderCutoff?:number
     supaMemory?:boolean
     ttsMode?:string
     suggestMessages?:string[]

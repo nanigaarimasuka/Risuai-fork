@@ -84,6 +84,8 @@
     {/if}
     <LoreBookList globalMode={globalMode} submenu={submenu} lorePlus={(!globalMode) && DBState.db.characters[$selectedCharID]?.lorePlus} />
 {:else}
+    <span class="text-textcolor mt-4">{language.loreOrderCutoff}</span>
+    <NumberInput size="sm" min={0} placeholder={language.loreOrderCutoffEmpty} bind:value={DBState.db.characters[$selectedCharID].loreOrderCutoff} />
     {#if DBState.db.characters[$selectedCharID].loreSettings}
         <div class="flex items-center mt-4">
             <Check check={false} onChange={() => {
