@@ -12,6 +12,8 @@
     import { countEditedTokens } from "src/ts/gui/tokenCount";
     import { DBState } from "src/ts/stores.svelte";
     import LoreBookList from "./LoreBookList.svelte";
+    import LoreTokenTotal from "./LoreTokenTotal.svelte";
+    import { getLoreBookSubtree } from "src/ts/process/lorebookFolders";
 
     interface Props {
         value: loreBook;
@@ -160,6 +162,11 @@
                 <span>{value.comment.length === 0 ? value.key.length === 0 ? "Unnamed Lore" : value.key : value.comment}</span>
             {/if}
         </button>
+        {#if value.mode === 'folder'}
+            <span class="mr-2 shrink-0 text-xs text-textcolor2" title={language.loreTotalTokens}>
+                <LoreTokenTotal books={[...getLoreBookSubtree(externalLoreBooks, value)]} />
+            </span>
+        {/if}
         <button
             class="mr-1"
             class:text-textcolor2={!value.alwaysActive}
@@ -182,7 +189,7 @@
             {/if}
         </button>
         {#if loreSide && value.mode !== 'folder'}
-            <button class="mr-1 text-textcolor2 hover:text-textcolor"
+            <button class="mr-1 valuer"
                 title={loreSide === 'chat' ? language.loreMoveToCharacter : language.loreMoveToChat}
                 aria-label={loreSide === 'chat' ? language.loreMoveToCharacter : language.loreMoveToChat}
                 onclick={moveToOtherLorebook}>

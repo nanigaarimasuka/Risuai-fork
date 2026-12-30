@@ -26,7 +26,7 @@ let countCache = new LRUMap<string, number>(MAX_COUNT_CACHE_SIZE);
 let countCacheTokenizer = '';
 
 /** The settings that decide how a text is encoded. */
-function getTokenizerKey(): string {
+export function getTokenizerKey(): string {
     const db = getDatabase();
     const pluginTokenizer = pluginV2.providerOptions.get(db.currentPluginProvider)?.tokenizer ?? "none";
     return `${db.aiModel}::${db.customTokenizer}::${db.currentPluginProvider}::${db.googleClaudeTokenizing ? '1' : '0'}::${getModelInfo(db.aiModel).tokenizer}::${pluginTokenizer}`;

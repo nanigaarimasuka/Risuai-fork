@@ -21,6 +21,7 @@ vi.mock('src/ts/alert', () => ({
     alertMd: vi.fn(),
 }))
 vi.mock('src/ts/tokenizer', () => ({ tokenizeAccurate: vi.fn(async () => 0) }))
+vi.mock('src/ts/gui/loreTokenCount', () => ({ countLoreTokens: () => () => {} }))
 vi.mock('src/ts/util', () => ({
     sleep: vi.fn(async () => {}),
     sortableOptions: {},

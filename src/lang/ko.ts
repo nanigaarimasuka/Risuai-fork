@@ -638,6 +638,8 @@ export const languageKorean = {
     "removeConfirm": "정말로 삭제하시겠습니까: ",
     "loreMoveToCharacter": "캐릭터 로어북으로 이동",
     "loreMoveToChat": "챗 로어북으로 이동",
+    "loreTotalTokens": "전체 토큰 수",
+    "loreAllTokens": "캐릭터, 챗, 적용된 모듈 로어북의 전체 토큰 수",
     "loreMoveToCharacterConfirm": "캐릭터 로어북으로 옮길까요? 챗 로어북에서는 지워집니다: ",
     "loreMoveToChatConfirm": "지금 챗의 로어북으로 옮길까요? 캐릭터 로어북에서는 지워집니다: ",
     "removeConfirm2": "정말로, 정말로 삭제하시겠습니까: ",

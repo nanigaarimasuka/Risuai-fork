@@ -7,6 +7,7 @@
     import Check from "../../UI/GUI/CheckInput.svelte";
     import NumberInput from "../../UI/GUI/NumberInput.svelte";
     import LoreBookList from "./LoreBookList.svelte";
+    import LoreTokenTotal from "./LoreTokenTotal.svelte";
     import Help from "src/lib/Others/Help.svelte";
     import { selectedCharID } from "src/ts/stores.svelte";
 
@@ -74,6 +75,12 @@
 {#if submenu !== 2}
     {#if !globalMode}
         <span class="text-textcolor2 mt-2 mb-6 text-sm">{submenu === 0 ? DBState.db.characters[$selectedCharID].type === 'group' ? language.groupLoreInfo : language.globalLoreInfo : language.localLoreInfo}</span>
+        {@const owner = DBState.db.characters[$selectedCharID]}
+        {@const chat = owner.chats[owner.chatPage]}
+        <!-- Another list starts anew, so it never shows the total of the last one. -->
+        {#key `${submenu} ${owner.chaId} ${chat.id}`}
+            <span class="text-textcolor2 mb-2 text-sm" title={language.loreTotalTokens}><LoreTokenTotal books={submenu === 0 ? owner.globalLore : chat.localLore} /></span>
+        {/key}
     {/if}
     <LoreBookList globalMode={globalMode} submenu={submenu} lorePlus={(!globalMode) && DBState.db.characters[$selectedCharID]?.lorePlus} />
 {:else}

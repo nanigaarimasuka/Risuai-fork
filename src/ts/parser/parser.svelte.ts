@@ -1657,7 +1657,7 @@ function blockEndMatcher(p1:string,type:{type:blockMatch,type2?:string,mode?:str
 const nameTag = /\<(user|char|bot)\>/i
 
 /** False when risuChatParser would give the text back as it is. */
-function hasMacro(text:string){
+export function hasMacro(text:string){
     return text.includes('{{') || text.includes('{#') || nameTag.test(text)
 }
 
