@@ -138,7 +138,7 @@
     <div class="flex items-center transition-colors w-full p-1 risu-list-row">
 
     {#if value.mode !== 'child'}
-        <button class="endflex valuer border-darkborderc flex items-center" onclick={() => {
+        <button class="endflex valuer border-darkborderc flex items-center text-left" onclick={() => {
             value.secondkey = value.secondkey ?? ''
             if(!open){
                 open = true
